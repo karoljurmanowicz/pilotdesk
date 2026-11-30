@@ -178,6 +178,14 @@ def main():
             import traceback
             results["schowek_usluga"] = {"error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-1500:]}
         print(json.dumps(results["schowek_usluga"], ensure_ascii=False, indent=1))
+        section("przeciąganie pliku – upuszczenie w miejscu (tryb usługi, robi to okno programu)")
+        try:
+            from ci_app_test import drop_test
+            results["upuszczanie_usluga"] = drop_test("127.0.0.1", 47800, password=PW)
+        except Exception as e:
+            import traceback
+            results["upuszczanie_usluga"] = {"error": repr(e), "trace": traceback.format_exc()[-1500:]}
+        print(json.dumps(results["upuszczanie_usluga"], ensure_ascii=False, indent=1))
         # onefile = opakowanie + właściwy program: zamykamy całe drzewo procesów
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(gui.pid)], capture_output=True)
 
@@ -246,6 +254,8 @@ def main():
           and len(results.get("agents_after_reinstall", [])) <= 2  # opakowanie onefile + właściwy agent
           and not results.get("agents_after_uninstall")
           and (results.get("update_via_agent") or {}).get("ok")
+          and (results.get("upuszczanie_usluga") or {}).get("program_dostal_plik")
+          and (results.get("upuszczanie_usluga") or {}).get("plik_czytelny_dla_programu")
           and (results.get("session_after_update") or {}).get("frame")
           and all(v is True for v in (results.get("schowek_usluga") or {"x": False}).values()))
     print("OK" if ok else "BŁĄD")

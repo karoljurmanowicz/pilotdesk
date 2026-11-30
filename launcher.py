@@ -56,7 +56,8 @@ def selftest(out):
             "pyperclip", "cryptography", "av"]
     if sys.platform == "win32":
         mods += ["pystray", "soundcard", "win32serviceutil", "servicemanager", "win32ts", "win32profile",
-                 "win32security", "win32process"]
+                 "win32security", "win32process", "pd_files", "pd_dragdrop", "pythoncom", "win32com.shell.shell",
+                 "win32com.server.util"]
     for m in mods:
         try:
             __import__(m)

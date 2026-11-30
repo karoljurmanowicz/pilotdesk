@@ -1,6 +1,6 @@
 # PilotDesk – przekazanie projektu (handoff)
 
-Stan na: 2026-11-26 · wersja **3.12** (wydawana przez CI) · repozytorium **github.com/karoljurmanowicz/pilotdesk** (publiczne)
+Stan na: 2026-11-26 · wersja **3.13** (wydawana przez CI) · repozytorium **github.com/karoljurmanowicz/pilotdesk** (publiczne)
 
 Ten plik jest dla osoby (lub kolejnej sesji Claude), która przejmuje prace. Najpierw przeczytaj
 **„Otwarte problemy”** – pierwszy z nich zgłosił użytkownik tuż przed przekazaniem.
@@ -149,6 +149,17 @@ zawsze wykonuje `sc start` (finally) i przywraca `.old`, gdy kopia się nie uda.
 (`App._repair_service` → `--install-service host.json`, więc ustawienia usługi zostają).
 `pd_update`: źródło aktualizacji może być lokalnym plikiem JSON (`_local_path`, `_LocalResp`) – używa tego test CI
 `update_via_agent_test` (odtwarza dokładnie ten scenariusz).
+
+### 3.1i [3.13] Upuszczanie pliku w miejscu na komputerze zdalnym
+Prośba: „plik ma lądować tam, gdzie go upuszczam” (pulpit / folder / program). Przeglądający (`SessionView.
+_files_dropped`) wysyła pliki jak schowek (`extra={"clip": id}`), potem `{"t": "drop_files", "id", "names", "x", "y"}`
+(x, y – ułamki ekranu zdalnego; brak = poza obrazem). Host `HostSession._drop_files`: `pd_dragdrop.drop_at`
+= OLE DoDragDrop z IDataObject powłoki (`IShellFolder.GetUIObjectOf`) i własnym IDropSource, który „puszcza”,
+gdy cel w GiveFeedback zgłosi DROPEFFECT_COPY (lekkie ruchy kursora, żeby OLE znalazło cel); limit 4 s →
+`save_to_desktop` + komunikat. Tryb usługi: agent SYSTEM nie może upuszczać do programów użytkownika →
+`ControlServer.drop` → zdarzenie `drop` → okno (`ServiceHostProxy`) wykonuje `drop_at` → `op: drop_result`.
+Folder schowka/upuszczonych plików w agencie = Temp użytkownika (`clip_temp_root`), bo z C:\Windows\Temp
+użytkownik nie może czytać plików SYSTEM. Testy CI: `drop_test` (cel = `scripts/ci_drop_target.py`, okno tkdnd).
 
 ### 3.2 Łączenie przez internet (bez wspólnej sieci) – czeka na użytkownika
 Gotowe: `pd_relay.py` (serwer asyncio, bez zależności) + `scripts/install_relay.sh` (jedno polecenie:

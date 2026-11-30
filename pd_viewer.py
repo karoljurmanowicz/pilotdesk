@@ -896,17 +896,52 @@ class SessionView(ctk.CTkFrame):
         self.save_dirs[r] = local_dir
         self.send_json({"t": "get", "req": r, "path": remote_path})
 
-    def _files_dropped(self, paths, _x, _y):
+    def _files_dropped(self, paths, x_root, y_root):
+        """Pliki z Eksploratora upuszczone na obraz komputera zdalnego – trafią DOKŁADNIE w to miejsce jego ekranu
+        (pulpit, okno folderu, program). Gdy tam się nie da – na pulpit, z informacją."""
+        import secrets
         paths = [p for p in paths if os.path.exists(p)]
         if not paths:
             return
         if not self.ch or self.reconnecting:
             self.toast("Brak połączenia – nie można wysłać plików.", "warn")
             return
-        self.upload(paths, dest=":desktop:")
         n = len(paths)
         what = os.path.basename(paths[0].rstrip("\\/")) if n == 1 else f"{n} elementów"
-        self.toast(f"Wysyłam {what} na pulpit komputera {self.remote_name}…", "ok", 4000)
+        if not self.hcaps.get("drop"):  # starsza wersja po drugiej stronie – tylko na pulpit
+            self.upload(paths, dest=":desktop:")
+            self.toast(f"Wysyłam {what} na pulpit komputera {self.remote_name}…", "ok", 4000)
+            return
+        pt = None
+        if self.view:
+            ox, oy, dw, dh = self.view
+            rx = self.canvas.canvasx(x_root - self.canvas.winfo_rootx()) - ox
+            ry = self.canvas.canvasy(y_root - self.canvas.winfo_rooty()) - oy
+            if 0 <= rx < dw and 0 <= ry < dh:
+                pt = (rx / dw, ry / dh)
+        cid = secrets.token_hex(8)
+        names = [os.path.basename(p.rstrip("\\/")) for p in paths]
+        ch = self.ch
+
+        def progress(tid, rel, sent, size, status):
+            self.uiq.put(("xfer", (tid, rel, "up", sent, size, status)))
+
+        def worker():
+            try:
+                for p in paths:
+                    for full, rel in iter_path_files(p):
+                        if not self.alive:
+                            return
+                        send_file(ch, full, rel, extra={"clip": cid}, progress=progress)
+                msg = {"t": "drop_files", "id": cid, "names": names}
+                if pt:
+                    msg.update(x=pt[0], y=pt[1])
+                ch.send_json(msg)  # ten sam wątek – dociera po plikach
+            except Exception as e:
+                if self.alive:
+                    self.uiq.put(("toast_err", f"Błąd wysyłania {what}: {e}"))
+        threading.Thread(target=worker, name="drop-upload", daemon=True).start()
+        self.toast(f"Wysyłam {what} – upuszczę w tym miejscu na komputerze {self.remote_name}…", "ok", 4000)
 
     def send_files_dialog(self):
         paths = filedialog.askopenfilenames(parent=self.win, title="Wybierz pliki do wysłania")

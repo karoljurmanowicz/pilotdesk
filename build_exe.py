@@ -45,6 +45,8 @@ def main():
         "--hidden-import", "win32serviceutil", "--hidden-import", "win32ts", "--hidden-import", "win32profile",
         "--exclude-module", "matplotlib", "--exclude-module", "scipy", "--exclude-module", "pandas",
         "--hidden-import", "pilotdesk", "--hidden-import", "pd_diag", "--collect-all", "tkinterdnd2",
+        "--hidden-import", "pd_files", "--hidden-import", "pd_dragdrop", "--hidden-import", "win32com.shell.shell",
+        "--hidden-import", "win32com.server.util", "--hidden-import", "pythoncom",
         os.path.join(HERE, "launcher.py"),
     ]
     print(" ".join(args))

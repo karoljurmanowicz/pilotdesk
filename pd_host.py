@@ -54,7 +54,7 @@ def bitrate_for(quality, w, h):
 def host_caps():
     return {"h264": MEDIA.h264_encoder_name() is not None, "audio": MEDIA.audio_capture_ok(),
             "privacy": sys.platform == "win32", "clipfiles": CF.available(), "reboot": True,
-            "resolution": sys.platform == "win32"}
+            "resolution": sys.platform == "win32", "drop": True}
 
 
 class Lockout:
@@ -88,8 +88,11 @@ class HostService:
     agent_mode – proces agenta usługi Windows (przełączanie na ekran logowania / UAC)."""
 
     def __init__(self, cfg, log=None, on_chat=None, on_sessions=None, on_status=None, ask=None, agent_mode=False,
-                 save_cfg=None):
+                 save_cfg=None, drop=None):
         self.cfg = cfg
+        # drop(ścieżki, x, y) -> (ok, opis): upuszczenie plików w punkcie ekranu. W trybie usługi robi to okno
+        # programu (konto użytkownika); w zwykłym trybie – ten proces.
+        self.drop = drop
         self.save_cfg = save_cfg
         self.log = log or (lambda m: print(time.strftime("%H:%M:%S"), m, flush=True))
         self.on_chat = on_chat
@@ -711,6 +714,41 @@ class HostSession:
             if self.audio:
                 self.audio.stop()
 
+    # ---------------------------------------------------------------- pliki upuszczone na okno sesji
+    def _drop_files(self, m):
+        """Pliki przeciągnięte na okno sesji (już odebrane do folderu tymczasowego) upuszczamy w tym samym miejscu
+        ekranu: pulpit, okno folderu, program. Gdy się nie da – kopia na pulpicie i informacja, gdzie jest."""
+        import pd_dragdrop
+        base = CF.ClipboardSync.clip_dir(m.get("id"))
+        paths = [os.path.join(base, os.path.basename(str(n))) for n in m.get("names", [])]
+        paths = [p for p in paths if os.path.exists(p)]
+        if not paths:
+            self.send_json({"t": "notice", "kind": "warn", "text": "Nie odebrano upuszczonych plików."})
+            return
+        names = os.path.basename(paths[0]) if len(paths) == 1 else f"{len(paths)} pliki"
+        ok, why = False, "brak miejsca upuszczenia"
+        p = self._pos(m) if m.get("x") is not None and self.cur_mon else None
+        if p and sys.platform == "win32":
+            try:
+                if self.svc.agent_mode:
+                    ok, why = self.svc.drop(paths, *p) if self.svc.drop else (False, "okno PilotDesk nie działa")
+                else:
+                    ok, why = pd_dragdrop.drop_at(paths, *p)
+            except Exception as e:
+                ok, why = False, str(e)
+        if ok:
+            self.svc.log(f"Upuszczono {names} w ({p[0]}, {p[1]})")
+            self.send_json({"t": "notice", "kind": "ok", "text": f"Upuszczono {names} w wybranym miejscu."})
+            return
+        try:
+            saved = pd_dragdrop.save_to_desktop(paths)
+            self.svc.log(f"Zapisano na pulpicie: {', '.join(saved)} ({why})")
+            self.send_json({"t": "notice", "kind": "info", "text":
+                            f"{names} – zapisano na pulpicie komputera zdalnego "
+                            f"(w miejscu upuszczenia nie dało się: {why})."})
+        except Exception as e:
+            self.send_json({"t": "notice", "kind": "warn", "text": f"Nie udało się zapisać pliku: {e}"})
+
     # ---------------------------------------------------------------- rozdzielczość (Windows)
     def _display_device(self):
         mon = self.cur_mon or {"left": 0, "top": 0, "width": 2, "height": 2}
@@ -884,6 +922,8 @@ class HostSession:
                 self.force_full = True
             elif t == "audio":
                 self._set_audio(bool(m.get("on")))
+            elif t == "drop_files":
+                threading.Thread(target=self._drop_files, args=(m,), name="drop", daemon=True).start()
             elif t == "display_modes":
                 self._send_display_modes()
             elif t == "set_resolution":

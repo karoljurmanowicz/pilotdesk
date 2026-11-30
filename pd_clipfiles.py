@@ -15,7 +15,19 @@ CF_HDROP = 15
 
 
 def clip_temp_root():
-    d = os.path.join(tempfile.gettempdir(), "PilotDesk-schowek")
+    """Folder na pliki ze schowka / upuszczone. Agent usługi (SYSTEM) ma jako folder tymczasowy C:\\Windows\\Temp –
+    użytkownik nie może czytać plików, które SYSTEM tam utworzy, więc wklejenie/upuszczenie by się nie udało.
+    Dlatego używamy folderu tymczasowego zalogowanego użytkownika."""
+    base = tempfile.gettempdir()
+    if sys.platform == "win32" and "systemprofile" in os.path.expanduser("~").lower():
+        try:
+            from pd_common import user_home
+            home = user_home()
+            if "systemprofile" not in home.lower():
+                base = os.path.join(home, "AppData", "Local", "Temp")
+        except Exception:
+            pass
+    d = os.path.join(base, "PilotDesk-schowek")
     os.makedirs(d, exist_ok=True)
     return d
 

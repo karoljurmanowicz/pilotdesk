@@ -132,6 +132,75 @@ def clipboard_test(ip, port, password=None):
     return res
 
 
+def drop_test(ip, port, password=None):
+    """Plik przeciągnięty na okno sesji ma trafić DOKŁADNIE w miejsce upuszczenia na komputerze zdalnym:
+    1) na program przyjmujący pliki (okno ci_drop_target.py w punkcie 300,250), 2) w miejsce, które plików nie
+    przyjmuje – wtedy na pulpit."""
+    import secrets
+    import tempfile
+    import threading
+    from pd_common import M_JSON as MJ, derive_password_key, known_folder, send_file
+    tmp = tempfile.mkdtemp()
+    target_out = os.path.join(tmp, "cel.json")
+    tgt = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                         "ci_drop_target.py"), target_out])
+    time.sleep(5)
+    s = socket.create_connection((ip, port), timeout=10)
+    s.settimeout(60)
+    kp = (lambda salt: derive_password_key(password, salt)) if password else None
+    ch, _h, ok, _ = viewer_handshake(s, kp, {"client": "ci-upuszczanie", "video": False,
+                                             "caps": {"clipfiles": True}}, mode="password" if password else "ask")
+    msgs = []
+
+    def reader():
+        try:
+            while True:
+                t, body = ch.recv()
+                if t == MJ:
+                    msgs.append(json.loads(body))
+        except Exception:
+            pass
+    threading.Thread(target=reader, daemon=True).start()
+    time.sleep(2)
+    res = {"host_drop_cap": bool((ok.get("caps") or {}).get("drop"))}
+    mons = [m for m in msgs if m.get("t") == "monitors"]
+    w, h = (mons[-1]["list"][0]["w"], mons[-1]["list"][0]["h"]) if mons else (1024, 768)
+
+    def drop(name, data, px, py):
+        fp = os.path.join(tmp, name)
+        with open(fp, "wb") as fh:
+            fh.write(data)
+        cid = secrets.token_hex(8)
+        send_file(ch, fp, name, extra={"clip": cid})
+        ch.send_json({"t": "drop_files", "id": cid, "names": [name], "x": px / (w - 1), "y": py / (h - 1)})
+
+    data = b"\x89PNG-test-" + os.urandom(2000)
+    drop("upuszczony-obraz.png", data, 300, 250)
+    res["program_dostal_plik"] = wait_for(lambda: os.path.exists(target_out), 25)
+    if res["program_dostal_plik"]:
+        with open(target_out, encoding="utf-8") as fh:
+            got = json.load(fh)
+        res["sciezka_w_programie"] = got.get("paths")
+        pth = (got.get("paths") or [""])[0]
+        try:
+            with open(pth, "rb") as fh:
+                res["plik_czytelny_dla_programu"] = fh.read() == data
+        except OSError as e:
+            res["plik_czytelny_dla_programu"] = False
+            res["blad_odczytu"] = repr(e)
+    res["komunikat_upuszczono"] = wait_for(
+        lambda: any(m.get("t") == "notice" and "Upuszczono" in m.get("text", "") for m in msgs), 10)
+    tgt.kill()
+    time.sleep(1)
+    name2 = f"na-pulpit-{secrets.token_hex(3)}.txt"
+    drop(name2, b"pulpit", 5, h - 5)  # róg ekranu (pasek zadań / pusty pulpit)
+    desk = known_folder("desktop")
+    res["pulpit_gdy_nie_przyjmuje"] = wait_for(lambda: os.path.exists(os.path.join(desk, name2)), 30)
+    res["komunikaty"] = [m.get("text") for m in msgs if m.get("t") == "notice"][-3:]
+    ch.close()
+    return res
+
+
 def main():
     os.makedirs(DST_DIR, exist_ok=True)
     for _ in range(20):  # poprzedni test mógł jeszcze zamykać program
@@ -178,6 +247,14 @@ def main():
         print(json.dumps(info, ensure_ascii=False))
         results[f"ask_{ip}"] = info
         time.sleep(2)
+    section("przeciąganie pliku na okno sesji – upuszczenie w miejscu (zwykły tryb)")
+    try:
+        results["upuszczanie"] = drop_test("127.0.0.1", 47800)
+    except Exception as e:
+        import traceback
+        results["upuszczanie"] = {"error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-1500:]}
+    print(json.dumps(results["upuszczanie"], ensure_ascii=False, indent=1))
+
     section("wspólny schowek (Ctrl+C / Ctrl+V)")
     try:
         results["schowek"] = clipboard_test("127.0.0.1", 47800)
@@ -187,6 +264,8 @@ def main():
     print(json.dumps(results["schowek"], ensure_ascii=False, indent=1))
     ok = all(v.get("auth") and v.get("frame") for k, v in results.items() if k.startswith("ask_"))
     ok = ok and all(v is True for k, v in results["schowek"].items())
+    u = results.get("upuszczanie") or {}
+    ok = ok and u.get("program_dostal_plik") and u.get("plik_czytelny_dla_programu") and u.get("pulpit_gdy_nie_przyjmuje")
     ok = ok and results["second_launch"]["first_alive"]
     return finish(app, ok)
 

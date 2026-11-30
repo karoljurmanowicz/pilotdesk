@@ -1,5 +1,9 @@
 # Co nowego w PilotDesk
 
+## 3.13
+- Pliki przeciągnięte z Eksploratora na okno sesji trafiają DOKŁADNIE tam, gdzie je upuścisz na komputerze zdalnym: na pulpit, do otwartego folderu albo prosto do programu (np. Photoshop, przeglądarka) – jak przy zwykłym przeciąganiu na jednym komputerze. Gdy w tym miejscu nie da się upuścić pliku, zapisuje się na pulpicie, a PilotDesk mówi, gdzie jest.
+- Naprawione: w trybie usługi pliki ze schowka trafiały do folderu systemowego, z którego użytkownik nie mógł ich otworzyć – teraz do folderu tymczasowego użytkownika.
+
 ## 3.12
 - Naprawione: po aktualizacji programu usługa systemowa mogła zostać wyłączona („Usługa systemowa nie odpowiada”). Okno prosiło usługę o aktualizację, a zatrzymanie usługi zamykało przy okazji także sam aktualizator. Teraz aktualizator działa niezależnie i zawsze uruchamia usługę z powrotem – także gdy podmiana programu się nie uda.
 - Nowe: przycisk „Napraw usługę” pod komunikatem, gdy usługa nie odpowiada – instaluje ją ponownie bieżącą wersją (hasło i zapamiętane komputery zostają).

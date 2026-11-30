@@ -403,6 +403,7 @@ class ControlServer:
         self.wlock = threading.Lock()
         self.svc = None
         self.asks = {}
+        self.drops = {}
         self.logs = []
 
     def start(self):
@@ -453,6 +454,11 @@ class ControlServer:
                     for s in sess.values():
                         if getattr(s, "clip", None):
                             s.clip.external_files(m.get("paths") or [])
+                elif op == "drop_result":
+                    d = self.drops.get(m.get("rid"))
+                    if d:
+                        d[1] = (bool(m.get("ok")), str(m.get("why", "")))
+                        d[0].set()
                 elif op == "update":
                     threading.Thread(target=lambda: _safe(service_update_check, True), daemon=True).start()
                 elif op == "answer":
@@ -502,6 +508,17 @@ class ControlServer:
     def chat(self, sess, text):
         self.emit({"ev": "chat", "sid": sess.id, "client": sess.client, "text": text})
 
+    def drop(self, paths, x, y):
+        """Agent (SYSTEM) nie może upuszczać plików do programów użytkownika – prosi o to okno PilotDesk."""
+        rid = secrets.token_hex(6)
+        ev = threading.Event()
+        self.drops[rid] = [ev, (False, "okno PilotDesk nie odpowiada")]
+        if not self.emit({"ev": "drop", "rid": rid, "paths": list(paths), "x": int(x), "y": int(y)}):
+            self.drops.pop(rid, None)
+            return False, "okno PilotDesk nie działa"
+        ev.wait(15)
+        return self.drops.pop(rid, [None, (False, "brak odpowiedzi okna")])[1]
+
     def ask(self, client, peer, code, dev=None):
         rid = secrets.token_hex(6)
         ev = threading.Event()
@@ -537,7 +554,7 @@ def run_agent():
          f"hasło={'tak' if cfg.get('pw_key') else 'nie'}, port={cfg.get('listen_port')}")
     ctl = ControlServer(cfg.get("control_token", ""))
     svc = HostService(cfg, log=ctl.log, on_chat=ctl.chat, on_sessions=ctl.sessions_changed, on_status=ctl.status,
-                      ask=ctl.ask, agent_mode=True, save_cfg=lambda: save_config(cfg, path))
+                      ask=ctl.ask, agent_mode=True, save_cfg=lambda: save_config(cfg, path), drop=ctl.drop)
     ctl.svc = svc
     ctl.start()
     mtime = 0
@@ -716,6 +733,15 @@ class ServiceHostProxy:
             s = next((x for x in self.sessions if x.id == m.get("sid")), None)
             if s:
                 self.on_chat(s, m.get("text", ""))
+        elif ev == "drop":  # upuszczenie plików w programie użytkownika (agent SYSTEM nie może tego zrobić sam)
+            def work(m=m):
+                try:
+                    import pd_dragdrop
+                    ok, why = pd_dragdrop.drop_at(m.get("paths") or [], int(m.get("x", 0)), int(m.get("y", 0)))
+                except Exception as e:
+                    ok, why = False, str(e)
+                self.send({"op": "drop_result", "rid": m.get("rid"), "ok": ok, "why": why})
+            threading.Thread(target=work, name="drop", daemon=True).start()
         elif ev == "ask":
             def answer(ok, remember=False, rid=m.get("rid")):
                 self.send({"op": "answer", "rid": rid, "ok": bool(ok), "remember": bool(remember)})
