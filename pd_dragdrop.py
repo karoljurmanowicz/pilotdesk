@@ -147,16 +147,78 @@ class _DropSource:
 
         def gfb(this, effect):
             self.feedback += 1
-            if effect & DROPEFFECT_COPY:
+            if effect & DROPEFFECT_COPY and not self.accepted:
                 self.accepted = True
+                self.release()  # cel przyjmuje pliki – „puszczamy przycisk”
             return DRAGDROP_S_USEDEFAULTCURSORS
 
+        self.released = False
         self._cb = (c["QI"](qi), c["REF"](lambda this: 1), c["REF"](lambda this: 1), c["QCD"](qcd), c["GFB"](gfb))
         self.vtbl = c["VTBL"](*self._cb)
         self.obj = c["OBJ"](ctypes.pointer(self.vtbl))
 
     def ptr(self):
         return self.c["ctypes"].addressof(self.obj)
+
+    def release(self):
+        if not self.released:
+            self.released = True
+            try:
+                import pd_winutil as W
+                W._send_mouse(0x0004)  # LEFTUP
+            except Exception:
+                pass
+
+
+LAST = {}  # wynik ostatniego upuszczenia (diagnostyka)
+
+
+def _pump(u, secs):
+    import ctypes
+    from ctypes import wintypes
+    msg = wintypes.MSG()
+    end = time.time() + secs
+    while time.time() < end:
+        while u.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):  # PM_REMOVE
+            u.TranslateMessage(ctypes.byref(msg))
+            u.DispatchMessageW(ctypes.byref(msg))
+        time.sleep(0.01)
+
+
+def _press_here(x, y):
+    """Prawdziwe przeciąganie dzieje się z wciśniętym przyciskiem – bez tego Windows nie przekazuje ruchów myszy
+    do pętli przeciągania i ta wisi. Wciskamy przycisk na własnym, prawie niewidocznym okienku pod kursorem
+    (kliknięcie nie trafia do programu pod spodem), potem okienko chowamy. Zwraca uchwyt okienka."""
+    import ctypes
+    from ctypes import wintypes
+    import pd_winutil as W
+    u = ctypes.WinDLL("user32", use_last_error=True)
+    u.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_int,
+                                  ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND, wintypes.HMENU,
+                                  wintypes.HINSTANCE, wintypes.LPVOID]
+    u.CreateWindowExW.restype = wintypes.HWND
+    u.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.COLORREF, wintypes.BYTE, wintypes.DWORD]
+    u.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                               wintypes.UINT]
+    u.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    u.PeekMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT,
+                               wintypes.UINT]
+    u.TranslateMessage.argtypes = [ctypes.POINTER(wintypes.MSG)]
+    u.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
+    ex = 0x00080000 | 0x00000008 | 0x00000080 | 0x08000000  # LAYERED | TOPMOST | TOOLWINDOW | NOACTIVATE
+    style = 0x80000000 | 0x10000000 | 0x00000100  # POPUP | VISIBLE | SS_NOTIFY (okienko przyjmuje kliknięcia)
+    hwnd = u.CreateWindowExW(ex, "STATIC", None, style, x - 8, y - 8, 16, 16, None, None, None, None)
+    if hwnd:
+        u.SetLayeredWindowAttributes(hwnd, 0, 1, 2)  # LWA_ALPHA, prawie przezroczyste
+        u.SetWindowPos(hwnd, wintypes.HWND(-1), x - 8, y - 8, 16, 16, 0x0010 | 0x0040)  # NOACTIVATE|SHOWWINDOW
+    _pump(u, 0.08)
+    W.mouse_move(x, y)
+    W._send_mouse(0x0002)  # LEFTDOWN – trafia w nasze okienko
+    _pump(u, 0.1)
+    if hwnd:
+        u.ShowWindow(hwnd, 0)  # SW_HIDE – teraz pod kursorem jest prawdziwy cel
+    _pump(u, 0.03)
+    return u, hwnd
 
 
 def _nudge(x, y, stop):
@@ -187,13 +249,15 @@ def drop_at(paths, x, y, timeout=4.0):
         result["ole_init"] = c["ole32"].OleInitialize(None) & 0xFFFFFFFF
         stop = threading.Event()
         pdo, pidls = None, []
+        src = None
+        hwnd, u = None, None
         try:
-            import pd_winutil as W
-            W.mouse_move(x, y)
             result["phase"] = "dane"
             pdo, pidls = _shell_data_object(c, paths)
             src = _DropSource(c, timeout)
             live["src"] = src
+            result["phase"] = "przycisk"
+            u, hwnd = _press_here(x, y)
             threading.Thread(target=_nudge, args=(x, y, stop), daemon=True).start()
             eff = wt.DWORD(0)
             result["phase"] = "DoDragDrop"
@@ -205,6 +269,13 @@ def drop_at(paths, x, y, timeout=4.0):
             result["error"] = repr(e)
         finally:
             stop.set()
+            if src is not None:
+                src.release()  # przycisk nigdy nie zostaje wciśnięty
+            try:
+                if hwnd and u:
+                    u.DestroyWindow(hwnd)
+            except Exception:
+                pass
             try:
                 _release(c, pdo)
                 for p in pidls:
@@ -242,6 +313,8 @@ def drop_at(paths, x, y, timeout=4.0):
         result["diag"] = {"calls": src.calls if src else None, "feedback": src.feedback if src else None,
                           "accepted": src.accepted if src else None, "stack": stack[-600:]}
     _log(f"{len(paths)} plik(ów) w ({x}, {y}): {result}")
+    LAST.clear()
+    LAST.update(result)
     if result.get("error"):
         return False, result["error"]
     ok = result.get("hr") == DRAGDROP_S_DROP and bool(result.get("effect", 0) & DROPEFFECT_COPY)

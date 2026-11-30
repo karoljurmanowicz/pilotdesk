@@ -1,5 +1,4 @@
 """Szybka diagnoza upuszczania (bez PilotDesk.exe): okno-cel + drop_at w zwykłym Pythonie."""
-import json
 import os
 import subprocess
 import sys
@@ -19,6 +18,7 @@ with open(fp, "wb") as f:
 t0 = time.time()
 r = pd_dragdrop.drop_at([fp], 300, 250)
 print("drop_at:", r, round(time.time() - t0, 1), "s")
+print("szczegóły:", pd_dragdrop.LAST)
 time.sleep(2)
 print("cel dostał:", open(out, encoding="utf-8").read() if os.path.exists(out) else "NIC")
 tgt.kill()
