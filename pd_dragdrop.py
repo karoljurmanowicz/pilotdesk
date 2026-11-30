@@ -26,54 +26,148 @@ def _log(msg):
         pass
 
 
-def _shell_data_object(paths):
-    """IDataObject powłoki dla plików z jednego folderu (CF_HDROP, nazwy, identyfikatory – jak z Eksploratora)."""
-    import pythoncom
-    from win32com.shell import shell
-    parent = os.path.dirname(os.path.abspath(paths[0]))
-    desktop = shell.SHGetDesktopFolder()
-    pidl = desktop.ParseDisplayName(0, None, parent)[1]
-    folder = desktop.BindToObject(pidl, None, shell.IID_IShellFolder)
-    children = [folder.ParseDisplayName(0, None, os.path.basename(os.path.abspath(p)))[1] for p in paths]
-    res = folder.GetUIObjectOf(0, children, pythoncom.IID_IDataObject, 0)
-    return res[1] if isinstance(res, tuple) else res
+# --------------------------------------------------------------------------- COM przez ctypes
+# Własna, minimalna implementacja (bez pywin32): pywin32 nie przekazywał wyniku QueryContinueDrag (DROP/CANCEL),
+# więc przeciąganie nigdy się nie kończyło.
+
+def _api():
+    import ctypes
+    from ctypes import wintypes
+    c = {"ctypes": ctypes, "wt": wintypes}
+    HRESULT = ctypes.c_long
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("Data1", ctypes.c_ulong), ("Data2", ctypes.c_ushort), ("Data3", ctypes.c_ushort),
+                    ("Data4", ctypes.c_ubyte * 8)]
+
+    def guid(s):
+        import uuid
+        g = GUID()
+        ctypes.memmove(ctypes.byref(g), uuid.UUID(s).bytes_le, 16)
+        return g
+
+    QI = ctypes.WINFUNCTYPE(HRESULT, ctypes.c_void_p, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p))
+    REF = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)
+    QCD = ctypes.WINFUNCTYPE(HRESULT, ctypes.c_void_p, wintypes.BOOL, wintypes.DWORD)
+    GFB = ctypes.WINFUNCTYPE(HRESULT, ctypes.c_void_p, wintypes.DWORD)
+
+    class VTBL(ctypes.Structure):
+        _fields_ = [("QueryInterface", QI), ("AddRef", REF), ("Release", REF), ("QueryContinueDrag", QCD),
+                    ("GiveFeedback", GFB)]
+
+    class OBJ(ctypes.Structure):
+        _fields_ = [("lpVtbl", ctypes.POINTER(VTBL))]
+
+    ole32 = ctypes.WinDLL("ole32")
+    shell32 = ctypes.WinDLL("shell32")
+    ole32.OleInitialize.argtypes = [ctypes.c_void_p]
+    ole32.DoDragDrop.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+    ole32.DoDragDrop.restype = HRESULT
+    ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    shell32.SHParseDisplayName.argtypes = [wintypes.LPCWSTR, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+                                           wintypes.ULONG, ctypes.POINTER(wintypes.ULONG)]
+    shell32.SHParseDisplayName.restype = HRESULT
+    shell32.ILFindLastID.argtypes = [ctypes.c_void_p]
+    shell32.ILFindLastID.restype = ctypes.c_void_p
+    shell32.SHCreateDataObject.argtypes = [ctypes.c_void_p, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p),
+                                           ctypes.c_void_p, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)]
+    shell32.SHCreateDataObject.restype = HRESULT
+    c.update(HRESULT=HRESULT, GUID=GUID, guid=guid, QI=QI, REF=REF, QCD=QCD, GFB=GFB, VTBL=VTBL, OBJ=OBJ,
+             ole32=ole32, shell32=shell32)
+    return c
+
+
+def _release(c, ptr):
+    """IUnknown::Release na surowym wskaźniku COM."""
+    ctypes = c["ctypes"]
+    if not ptr:
+        return
+    vtbl = ctypes.cast(ptr, ctypes.POINTER(ctypes.c_void_p))[0]
+    rel = ctypes.cast(ctypes.cast(vtbl, ctypes.POINTER(ctypes.c_void_p))[2], c["REF"])
+    rel(ptr)
+
+
+def _shell_data_object(c, paths):
+    """IDataObject powłoki (jak z Eksploratora) dla plików z jednego folderu. Zwraca (wskaźnik, pidl-e do zwolnienia)."""
+    ctypes = c["ctypes"]
+    sh = c["shell32"]
+    pidls = []
+    parent = ctypes.c_void_p()
+    hr = sh.SHParseDisplayName(os.path.dirname(paths[0]), None, ctypes.byref(parent), 0, None)
+    if hr != 0:
+        raise OSError(f"SHParseDisplayName(folder) 0x{hr & 0xFFFFFFFF:08X}")
+    pidls.append(parent)
+    children = []
+    for p in paths:
+        full = ctypes.c_void_p()
+        hr = sh.SHParseDisplayName(p, None, ctypes.byref(full), 0, None)
+        if hr != 0:
+            raise OSError(f"SHParseDisplayName 0x{hr & 0xFFFFFFFF:08X}")
+        pidls.append(full)
+        children.append(sh.ILFindLastID(full))
+    arr = (ctypes.c_void_p * len(children))(*children)
+    pdo = ctypes.c_void_p()
+    iid = c["guid"]("0000010e-0000-0000-C000-000000000046")  # IID_IDataObject
+    hr = sh.SHCreateDataObject(parent, len(children), arr, None, ctypes.byref(iid), ctypes.byref(pdo))
+    if hr != 0 or not pdo:
+        raise OSError(f"SHCreateDataObject 0x{hr & 0xFFFFFFFF:08X}")
+    return pdo, pidls
 
 
 class _DropSource:
-    """Źródło przeciągania sterowane programowo: „puszcza” plik, gdy cel pod kursorem go przyjmuje."""
-    _com_interfaces_ = None  # ustawiane przy tworzeniu (pythoncom importowany leniwie)
-    _public_methods_ = ["QueryContinueDrag", "GiveFeedback"]
+    """IDropSource sterowany programowo: „puszcza” plik, gdy cel pod kursorem zgłosi, że go przyjmuje."""
 
-    def __init__(self, timeout=4.0):
+    def __init__(self, c, timeout):
+        self.c = c
         self.t0 = time.time()
         self.timeout = timeout
         self.accepted = False
         self.feedback = 0
-        self.last_effect = None
+        self.calls = 0
+        ctypes = c["ctypes"]
+        unk = c["guid"]("00000000-0000-0000-C000-000000000046")
+        ids = c["guid"]("00000121-0000-0000-C000-000000000046")  # IID_IDropSource
 
-    def QueryContinueDrag(self, escape, keystate):
-        if self.accepted:
-            return DRAGDROP_S_DROP
-        if escape or time.time() - self.t0 > self.timeout:
-            return DRAGDROP_S_CANCEL
-        return 0
+        def qi(this, riid, ppv):
+            r = bytes(ctypes.string_at(ctypes.addressof(riid.contents), 16))
+            if r in (bytes(ctypes.string_at(ctypes.addressof(unk), 16)),
+                     bytes(ctypes.string_at(ctypes.addressof(ids), 16))):
+                ppv[0] = this
+                return 0
+            ppv[0] = None
+            return -2147467262  # E_NOINTERFACE
 
-    def GiveFeedback(self, effect):
-        self.feedback += 1
-        self.last_effect = effect
-        if effect & DROPEFFECT_COPY:
-            self.accepted = True
-        return DRAGDROP_S_USEDEFAULTCURSORS
+        def qcd(this, escape, keystate):
+            self.calls += 1
+            if self.accepted:
+                return DRAGDROP_S_DROP
+            if escape or time.time() - self.t0 > self.timeout:
+                return DRAGDROP_S_CANCEL
+            return 0
+
+        def gfb(this, effect):
+            self.feedback += 1
+            if effect & DROPEFFECT_COPY:
+                self.accepted = True
+            return DRAGDROP_S_USEDEFAULTCURSORS
+
+        self._cb = (c["QI"](qi), c["REF"](lambda this: 1), c["REF"](lambda this: 1), c["QCD"](qcd), c["GFB"](gfb))
+        self.vtbl = c["VTBL"](*self._cb)
+        self.obj = c["OBJ"](ctypes.pointer(self.vtbl))
+
+    def ptr(self):
+        return self.c["ctypes"].addressof(self.obj)
 
 
 def _nudge(x, y, stop):
-    """OLE szuka celu przy ruchu myszy – lekko ruszamy kursorem w miejscu upuszczenia."""
+    """OLE szuka celu przy ruchu myszy – ruszamy kursorem o 1 piksel w miejscu upuszczenia, aż przeciąganie się
+    skończy (każdy ruch to też okazja do zapytania źródła, czy puścić)."""
     import pd_winutil as W
     i = 0
-    while not stop.is_set() and i < 60:
+    while not stop.is_set() and i < 300:
         W.mouse_move(x + (1 if i % 2 else 0), y)
         i += 1
-        time.sleep(0.05)
+        time.sleep(0.04)
 
 
 def drop_at(paths, x, y, timeout=4.0):
@@ -86,38 +180,46 @@ def drop_at(paths, x, y, timeout=4.0):
     result = {}
 
     def run():
-        import pythoncom
-        from win32com.server.util import wrap
-        pythoncom.OleInitialize()
+        c = _api()
+        wt = c["wt"]
+        ctypes = c["ctypes"]
+        c["ole32"].OleInitialize(None)
         stop = threading.Event()
+        pdo, pidls = None, []
         try:
             import pd_winutil as W
             W.mouse_move(x, y)
-            data = _shell_data_object(paths)
-            src_obj = _DropSource(timeout)
-            src_obj._com_interfaces_ = [pythoncom.IID_IDropSource]
-            src = wrap(src_obj, pythoncom.IID_IDropSource)
+            pdo, pidls = _shell_data_object(c, paths)
+            src = _DropSource(c, timeout)
             threading.Thread(target=_nudge, args=(x, y, stop), daemon=True).start()
-            effect = pythoncom.DoDragDrop(data, src, DROPEFFECT_COPY)
-            result["effect"] = effect
-            result["accepted"] = src_obj.accepted
-            result["feedback"] = src_obj.feedback
+            eff = wt.DWORD(0)
+            hr = c["ole32"].DoDragDrop(pdo, src.ptr(), DROPEFFECT_COPY, ctypes.byref(eff))
+            result.update(hr=hr & 0xFFFFFFFF, effect=int(eff.value), accepted=src.accepted,
+                          feedback=src.feedback, calls=src.calls)
         except Exception as e:
             result["error"] = repr(e)
         finally:
             stop.set()
             try:
-                pythoncom.OleUninitialize()
+                _release(c, pdo)
+                for p in pidls:
+                    c["ole32"].CoTaskMemFree(p)
+            except Exception:
+                pass
+            try:
+                c["ole32"].OleUninitialize()
             except Exception:
                 pass
 
     t = threading.Thread(target=run, name="ole-drop", daemon=True)
     t.start()
-    t.join(timeout + 6)
+    t.join(timeout + 8)
+    if t.is_alive():
+        result["error"] = "przeciąganie nie zakończyło się na czas"
     _log(f"{len(paths)} plik(ów) w ({x}, {y}): {result}")
     if result.get("error"):
         return False, result["error"]
-    ok = bool(result.get("accepted")) and bool(result.get("effect", 0) & DROPEFFECT_COPY)
+    ok = result.get("hr") == DRAGDROP_S_DROP and bool(result.get("effect", 0) & DROPEFFECT_COPY)
     return ok, ("" if ok else "to miejsce nie przyjmuje plików")
 
 
