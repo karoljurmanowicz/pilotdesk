@@ -1,5 +1,10 @@
 # Co nowego w PilotDesk
 
+## 3.12
+- Naprawione: po aktualizacji programu usługa systemowa mogła zostać wyłączona („Usługa systemowa nie odpowiada”). Okno prosiło usługę o aktualizację, a zatrzymanie usługi zamykało przy okazji także sam aktualizator. Teraz aktualizator działa niezależnie i zawsze uruchamia usługę z powrotem – także gdy podmiana programu się nie uda.
+- Nowe: przycisk „Napraw usługę” pod komunikatem, gdy usługa nie odpowiada – instaluje ją ponownie bieżącą wersją (hasło i zapamiętane komputery zostają).
+- Nowe: aktualizacja z pliku – w „Źródło aktualizacji” można wpisać ścieżkę do pliku JSON (np. na pendrivie albo w folderze sieciowym).
+
 ## 3.11
 - Lepsza jakość obrazu: nowy domyślny tryb „Najlepsza jakość (ostry tekst)” – pełna informacja o kolorze (4:4:4) i stała jakość obrazu zamiast niskiej przepływności; limit dopasowany do rozdzielczości.
 - Ostrzejsze powiększanie na dużych monitorach (np. obraz 1080p na monitorze 4K): powiększenie 2× bez rozmycia, lepsze filtry przy innych skalach.

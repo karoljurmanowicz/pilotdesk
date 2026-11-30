@@ -32,6 +32,53 @@ def agents():
     return [int(x) for x in out.split() if x.isdigit()]
 
 
+def update_via_agent_test():
+    """Jak u użytkownika: okno prosi agenta o aktualizację (op „update”), agent uruchamia aktualizator, który
+    zatrzymuje usługę, podmienia program i uruchamia ją ponownie. Wcześniej zatrzymanie usługi zabijało
+    aktualizator (był w drzewie procesów agenta) i usługa zostawała wyłączona."""
+    import hashlib
+    import shutil
+    from pd_common import load_config
+    pd = os.environ.get("PROGRAMDATA", r"C:\ProgramData")
+    upd = os.path.join(pd, "PilotDesk-test-aktualizacja")
+    os.makedirs(upd, exist_ok=True)
+    exe_copy = os.path.join(upd, "PilotDesk.exe")
+    shutil.copy2(EXE, exe_copy)
+    with open(exe_copy, "rb") as f:
+        sha = hashlib.sha256(f.read()).hexdigest()
+    with open(os.path.join(upd, "update.json"), "w", encoding="utf-8") as f:
+        json.dump({"version": "99.0", "url": exe_copy, "sha256": sha}, f)
+    hp = os.path.join(pd, "PilotDesk", "host.json")
+    cfg = load_config(hp)
+    cfg["update_source"] = os.path.join(upd, "update.json")
+    save_config(cfg, hp)
+    time.sleep(5)
+    before = agents()
+    s = socket.create_connection(("127.0.0.1", 47803), timeout=5)
+    s.sendall((json.dumps({"op": "hello", "token": cfg.get("control_token", "")}) + "\n").encode())
+    time.sleep(1)
+    s.sendall((json.dumps({"op": "update"}) + "\n").encode())
+    time.sleep(2)
+    s.close()
+    ok = False
+    t0 = time.time()
+    for _ in range(90):
+        time.sleep(2)
+        a = agents()
+        if "RUNNING" in sh("sc query PilotDeskService") and a and not set(a) & set(before):
+            try:
+                socket.create_connection(("127.0.0.1", 47800), timeout=1).close()
+                ok = True
+                break
+            except OSError:
+                pass
+    cfg = load_config(hp)
+    cfg["update_source"] = ""
+    save_config(cfg, hp)
+    return {"ok": ok, "seconds": round(time.time() - t0), "agents_before": before, "agents_after": agents(),
+            "service": sh("sc query PilotDeskService").splitlines()[3:4]}
+
+
 def section(title):
     print(f"\n===================== {title}", flush=True)
 
@@ -134,6 +181,20 @@ def main():
         # onefile = opakowanie + właściwy program: zamykamy całe drzewo procesów
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(gui.pid)], capture_output=True)
 
+        section("aktualizacja usługi na prośbę okna")
+        try:
+            results["update_via_agent"] = update_via_agent_test()
+        except Exception as e:
+            import traceback
+            results["update_via_agent"] = {"ok": False, "error": repr(e), "trace": traceback.format_exc()[-1500:]}
+        print(json.dumps(results["update_via_agent"], ensure_ascii=False, indent=1))
+        if results["update_via_agent"].get("ok"):
+            try:
+                results["session_after_update"] = try_session("127.0.0.1", 47800)
+            except Exception as e:
+                results["session_after_update"] = {"error": repr(e)}
+            print(results["session_after_update"])
+
         section("ponowna instalacja – stary agent musi zniknąć")
         print("agenci przed:", agents())
         r = subprocess.run([EXE, "--install-service", cfgp], timeout=180)
@@ -184,6 +245,8 @@ def main():
     ok = (results.get("install_rc") == 0 and port_ok and s.get("auth") and s.get("frame") and s2.get("frame")
           and len(results.get("agents_after_reinstall", [])) <= 2  # opakowanie onefile + właściwy agent
           and not results.get("agents_after_uninstall")
+          and (results.get("update_via_agent") or {}).get("ok")
+          and (results.get("session_after_update") or {}).get("frame")
           and all(v is True for v in (results.get("schowek_usluga") or {"x": False}).values()))
     print("OK" if ok else "BŁĄD")
     return 0 if ok else 1

@@ -200,20 +200,33 @@ def uninstall_service():
 
 
 def service_self_update():
-    """Uruchamiane jako `PilotDesk.new.exe --service-update` przez usługę: podmienia program i restartuje usługę."""
-    _sc("stop", SERVICE_NAME)
-    _wait_state("STOPPED", 60)
-    kill_stray_agents()
-    time.sleep(1)
-    for _ in range(30):
-        try:
-            if os.path.exists(program_exe()):
-                os.replace(program_exe(), program_exe() + ".old")
-            shutil.copy2(sys.executable, program_exe())
-            break
-        except OSError:
-            time.sleep(1)
-    _sc("start", SERVICE_NAME)
+    """Uruchamiane jako `PilotDesk.new.exe --service-update` przez usługę albo agenta: podmienia program i uruchamia
+    usługę ponownie. Usługa jest uruchamiana zawsze – także gdy podmiana się nie uda (wtedy ze starą wersją)."""
+    _log(f"Aktualizacja usługi do {VERSION}: zatrzymuję usługę")
+    try:
+        _sc("stop", SERVICE_NAME)
+        _wait_state("STOPPED", 60)
+        kill_stray_agents()
+        time.sleep(1)
+        exe = program_exe()
+        for i in range(30):
+            try:
+                if os.path.exists(exe):
+                    os.replace(exe, exe + ".old")
+                shutil.copy2(sys.executable, exe)
+                _log("Program usługi podmieniony")
+                break
+            except OSError as e:
+                if i == 29:
+                    _log(f"Nie udało się podmienić programu usługi: {e!r}")
+                    if not os.path.exists(exe) and os.path.exists(exe + ".old"):
+                        os.replace(exe + ".old", exe)  # wracamy do starej wersji, żeby usługa w ogóle wstała
+                time.sleep(1)
+    except Exception as e:
+        _log(f"Błąd aktualizacji usługi: {e!r}")
+    finally:
+        r = _sc("start", SERVICE_NAME)
+        _log(f"Uruchamiam usługę: {(r.stdout or '').strip().splitlines()[-1:] if r else '?'}")
     return 0
 
 
@@ -288,11 +301,13 @@ def run_service_dispatcher():
         def _kill(self):
             import win32api
             if self.proc is not None:
-                _kill_tree(getattr(self, "pid", None))  # całe drzewo: opakowanie onefile + właściwy agent
                 try:
                     win32api.TerminateProcess(self.proc, 0)
                 except Exception:
                     pass
+                # NIE „taskkill /T”: drzewo agenta obejmuje też aktualizator (--service-update), którego agent
+                # uruchomił na prośbę okna – zatrzymanie usługi zabijało go i usługa zostawała wyłączona.
+                kill_stray_agents()
                 self.proc = None
                 self.pid = None
 

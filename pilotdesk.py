@@ -361,6 +361,8 @@ class App:
         U.switch(sw, "", self.c_share_var, command=lambda: self.toggle_share(self.c_share_var)).pack(side="right")
         self.c_state = U.label(hi, "", 12, color=T.TEXT_2)
         self.c_state.pack(anchor="w", pady=(4, 0))
+        self.c_fix = U.primary_button(hi, "Napraw usługę", self._repair_service, width=150, height=32)
+        self.c_fix_shown = False
 
         U.section(p, "w twojej sieci", padx=40, pady=(28, 10),
                   right=lambda m: U.icon_button(m, "refresh", lambda: self._scan_nearby(force=True), tip="Szukaj ponownie",
@@ -1056,11 +1058,11 @@ class App:
             self.quit()
 
     # ================================================================ usługa systemowa
-    def _run_service_admin(self, arg):
+    def _run_service_admin(self, arg, cfg_path=None):
         """Wywoływać z wątku w tle (czeka na okno UAC i na usługę). Zwraca (kod, błąd)."""
         import pd_winutil as W
         try:
-            extra = f' "{config_path()}"' if arg == "--install-service" else ""
+            extra = f' "{cfg_path or config_path()}"' if arg == "--install-service" else ""
             return W.run_elevated(sys.executable, arg + extra, wait=True), ""
         except OSError as e:
             return None, str(e)
@@ -1103,9 +1105,27 @@ class App:
             self.post("call", lambda: self._service_done(installing, code, err))
         threading.Thread(target=work, name="service-admin", daemon=True).start()
 
+    def _repair_service(self):
+        """Usługa nie odpowiada (np. zatrzymana po nieudanej aktualizacji) – instalujemy ją ponownie bieżącą wersją,
+        z jej własnymi ustawieniami (host.json), więc hasło i zapamiętane komputery zostają."""
+        if getattr(self, "_svc_busy", False) or not (INST.is_windows() and INST.is_frozen()):
+            return
+        if self.host:
+            self.host.stop()
+            self.host = None
+        self._svc_busy = True
+        self.c_fix.configure(state="disabled", text="Naprawiam…")
+        self.toast("Potwierdź zmianę w okienku Windows – usługa zostanie zainstalowana ponownie.", "info", 6000)
+
+        def work():
+            code, err = self._run_service_admin("--install-service", cfg_path=machine_config_path())
+            self.post("call", lambda: self._service_done(True, code, err))
+        threading.Thread(target=work, name="service-repair", daemon=True).start()
+
     def _service_done(self, installing, code, err):
         self._svc_busy = False
         self.svc_btn.configure(state="normal")
+        self.c_fix.configure(state="normal", text="Napraw usługę")
         if err:
             self.toast(err, "error", 6000)
         elif code == 0:
@@ -1319,9 +1339,12 @@ class App:
         pw = has_password(self.hcfg)
         svc_down = (on and self.service and not getattr(self.host, "connected", True)
                     and time.time() - getattr(self.host, "started", 0) > 8)
+        if svc_down != self.c_fix_shown and not getattr(self, "_svc_busy", False):
+            self.c_fix_shown = svc_down
+            (self.c_fix.pack(anchor="w", pady=(10, 0)) if svc_down else self.c_fix.pack_forget())
         if svc_down:
-            state, color = ("Usługa systemowa nie odpowiada – połączenia nie są przyjmowane. Dostęp → Usługa "
-                            "systemowa: Odinstaluj i Zainstaluj ponownie.", T.AMBER)
+            state, color = ("Usługa systemowa nie odpowiada – połączenia nie są przyjmowane. Kliknij "
+                            "„Napraw usługę” i potwierdź w okienku Windows.", T.AMBER)
         elif on:
             mode = "usługa" if self.service else "aplikacja"
             state, color = f"Gotowy · {'hasło ustawione' if pw else 'tylko z akceptacją'} · {mode}", T.GREEN

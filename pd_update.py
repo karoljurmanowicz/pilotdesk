@@ -33,6 +33,15 @@ def check(source):
     source = (source or "").strip()
     if not source:
         return None
+    local = _local_path(source)
+    if local:  # plik JSON na dysku / udziale sieciowym / pendrivie
+        with open(local, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        url = str(d["url"])
+        if not _local_path(url) and "://" not in url:  # ścieżka względna – obok pliku JSON
+            url = os.path.join(os.path.dirname(local), url)
+        return {"version": str(d["version"]), "url": url, "sha256": d.get("sha256", ""),
+                "notes": d.get("notes", ""), "size": int(d.get("size", 0))}
     if "://" in source:
         d = json.loads(_get(source))
         return {"version": str(d["version"]), "url": d["url"], "sha256": d.get("sha256", ""),
@@ -62,12 +71,43 @@ def clean_notes(text):
     return "\n".join(out).strip()
 
 
+def _local_path(s):
+    """Ścieżka lokalna (C:\\…, \\\\serwer\\…, file:///…) albo None."""
+    s = str(s or "").strip()
+    if s.lower().startswith("file:"):
+        from urllib.parse import unquote, urlparse
+        p = unquote(urlparse(s).path)
+        if re.match(r"^/[A-Za-z]:", p):
+            p = p[1:]
+        return p
+    if re.match(r"^[A-Za-z]:[\\/]", s) or s.startswith("\\\\") or (s.startswith("/") and os.path.exists(s)):
+        return s
+    return None
+
+
+class _LocalResp:
+    def __init__(self, path):
+        self.f = open(path, "rb")
+        self.size = os.path.getsize(path)
+        self._pd_conn = self
+
+    def getheader(self, name):
+        return str(self.size) if name.lower() == "content-length" else None
+
+    def read(self, n=-1):
+        return self.f.read(n)
+
+    def close(self):
+        self.f.close()
+
+
 def download(info, dest=None, progress=None):
     dest = dest or os.path.join(tempfile.gettempdir(), f"PilotDesk-{parse_version(info['version'])}.exe")
     h = hashlib.sha256()
     tmp = dest + ".part"
     import pd_net
-    r = pd_net.open_url(info["url"], timeout=60)
+    local = _local_path(info["url"])
+    r = _LocalResp(local) if local else pd_net.open_url(info["url"], timeout=60)
     try:
         with open(tmp, "wb") as f:
             total = int(r.getheader("Content-Length") or 0)

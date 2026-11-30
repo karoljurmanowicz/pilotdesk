@@ -1,6 +1,6 @@
 # PilotDesk – przekazanie projektu (handoff)
 
-Stan na: 2026-11-26 · wersja **3.11** (wydawana przez CI) · repozytorium **github.com/karoljurmanowicz/pilotdesk** (publiczne)
+Stan na: 2026-11-26 · wersja **3.12** (wydawana przez CI) · repozytorium **github.com/karoljurmanowicz/pilotdesk** (publiczne)
 
 Ten plik jest dla osoby (lub kolejnej sesji Claude), która przejmuje prace. Najpierw przeczytaj
 **„Otwarte problemy”** – pierwszy z nich zgłosił użytkownik tuż przed przekazaniem.
@@ -139,6 +139,16 @@ stan w `cfg["banner_minimized"]`. Celowo nie da się go ukryć całkiem (bezpiec
   Upuszczanie z prawdziwego Eksploratora nie jest testowane automatycznie (symulacja XDND na Linuksie daje pustą
   listę także dla wzorcowego przykładu tkinterdnd2) – do potwierdzenia przez użytkownika.
 - `pd_common.user_home / known_folder` – agent (SYSTEM) używa profilu zalogowanego użytkownika (WTSQueryUserToken).
+
+### 3.1h [3.12] „Usługa systemowa nie odpowiada” po aktualizacji (PC 2, po weekendzie)
+Okno 3.11 widziało starszego agenta (3.10) i wysyłało `op: update` → agent uruchamiał aktualizator
+(`PilotDesk.new.exe --service-update`) jako SWÓJ proces potomny → aktualizator zatrzymywał usługę → usługa w
+`_kill` robiła `taskkill /F /T` na drzewie agenta i zabijała też aktualizator → usługa zostawała ZATRZYMANA.
+Naprawa: `_kill` = TerminateProcess + `kill_stray_agents()` (tylko procesy z `--agent`); `service_self_update`
+zawsze wykonuje `sc start` (finally) i przywraca `.old`, gdy kopia się nie uda. Okno: przycisk „Napraw usługę”
+(`App._repair_service` → `--install-service host.json`, więc ustawienia usługi zostają).
+`pd_update`: źródło aktualizacji może być lokalnym plikiem JSON (`_local_path`, `_LocalResp`) – używa tego test CI
+`update_via_agent_test` (odtwarza dokładnie ten scenariusz).
 
 ### 3.2 Łączenie przez internet (bez wspólnej sieci) – czeka na użytkownika
 Gotowe: `pd_relay.py` (serwer asyncio, bez zależności) + `scripts/install_relay.sh` (jedno polecenie:
