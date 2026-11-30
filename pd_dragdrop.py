@@ -177,23 +177,28 @@ def drop_at(paths, x, y, timeout=4.0):
     paths = [os.path.abspath(p) for p in paths if os.path.exists(p)]
     if not paths:
         return False, "brak plików"
-    result = {}
+    result = {"phase": "start"}
+    live = {}
 
     def run():
         c = _api()
         wt = c["wt"]
         ctypes = c["ctypes"]
-        c["ole32"].OleInitialize(None)
+        result["ole_init"] = c["ole32"].OleInitialize(None) & 0xFFFFFFFF
         stop = threading.Event()
         pdo, pidls = None, []
         try:
             import pd_winutil as W
             W.mouse_move(x, y)
+            result["phase"] = "dane"
             pdo, pidls = _shell_data_object(c, paths)
             src = _DropSource(c, timeout)
+            live["src"] = src
             threading.Thread(target=_nudge, args=(x, y, stop), daemon=True).start()
             eff = wt.DWORD(0)
+            result["phase"] = "DoDragDrop"
             hr = c["ole32"].DoDragDrop(pdo, src.ptr(), DROPEFFECT_COPY, ctypes.byref(eff))
+            result["phase"] = "koniec"
             result.update(hr=hr & 0xFFFFFFFF, effect=int(eff.value), accepted=src.accepted,
                           feedback=src.feedback, calls=src.calls)
         except Exception as e:
@@ -213,9 +218,29 @@ def drop_at(paths, x, y, timeout=4.0):
 
     t = threading.Thread(target=run, name="ole-drop", daemon=True)
     t.start()
-    t.join(timeout + 8)
+    t.join(timeout + 3)
     if t.is_alive():
-        result["error"] = "przeciąganie nie zakończyło się na czas"
+        # awaryjnie: Esc kończy przeciąganie (OLE pyta wtedy źródło z fEscapePressed=TRUE)
+        try:
+            import ctypes
+            u = ctypes.WinDLL("user32")
+            u.keybd_event(0x1B, 0, 0, 0)
+            u.keybd_event(0x1B, 0, 2, 0)
+        except Exception:
+            pass
+        t.join(4)
+    if t.is_alive() or result.get("phase") != "koniec":
+        src = live.get("src")
+        stack = ""
+        try:
+            import traceback
+            fr = sys._current_frames().get(t.ident)
+            stack = "".join(traceback.format_stack(fr)[-3:]) if fr else ""
+        except Exception:
+            pass
+        result.setdefault("error", "przeciąganie nie zakończyło się na czas")
+        result["diag"] = {"calls": src.calls if src else None, "feedback": src.feedback if src else None,
+                          "accepted": src.accepted if src else None, "stack": stack[-600:]}
     _log(f"{len(paths)} plik(ów) w ({x}, {y}): {result}")
     if result.get("error"):
         return False, result["error"]

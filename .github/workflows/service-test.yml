@@ -24,6 +24,12 @@ jobs:
           ./dist/PilotDesk.exe --selftest selftest.json; code=$?
           cat selftest.json
           exit $code
+      - name: Diagnoza upuszczania plików
+        if: always()
+        timeout-minutes: 3
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python scripts/ci_drop_diag.py
       - name: Test usługi
         if: always()
         timeout-minutes: 12
