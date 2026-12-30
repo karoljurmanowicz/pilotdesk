@@ -1,5 +1,12 @@
 # Co nowego w PilotDesk
 
+## 3.14
+- Dostęp przez internet z każdego miejsca (jak w TeamViewerze) przez własny serwer: skrypt instalacyjny serwera pośredniczącego tworzy klucz i wypisuje jeden **kod serwera** – wklejasz go w Ustawienia → Serwer pośredniczący na każdym komputerze.
+- Na ekranie „Połącz” widać, czy ten komputer jest dostępny z internetu.
+- Przez internet obraz startuje w jakości „Zrównoważona”, a przy wolnym łączu (duże opóźnienie) PilotDesk sam przełącza jakość na lżejszą – chyba że wybierzesz ją ręcznie.
+- „Sprawdź połączenie” sprawdza też serwer pośredniczący: czy działa, czy klucz się zgadza i czy drugi komputer jest na nim dostępny.
+- Serwer pośredniczący wysyła ruchy myszy i klawisze bez opóźnienia (szybsza reakcja przez internet).
+
 ## 3.13
 - Pliki przeciągnięte z Eksploratora na okno sesji trafiają DOKŁADNIE tam, gdzie je upuścisz na komputerze zdalnym: na pulpit, do otwartego folderu albo prosto do programu (np. Photoshop, przeglądarka) – jak przy zwykłym przeciąganiu na jednym komputerze. Gdy w tym miejscu nie da się upuścić pliku, zapisuje się na pulpicie, a PilotDesk mówi, gdzie jest.
 - Naprawione: w trybie usługi pliki ze schowka trafiały do folderu systemowego, z którego użytkownik nie mógł ich otworzyć – teraz do folderu tymczasowego użytkownika.

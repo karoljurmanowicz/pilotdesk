@@ -29,7 +29,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 APP_NAME = "PilotDesk"
-VERSION = "3.13"
+VERSION = "3.14"
 DEFAULT_UPDATE_SOURCE = "karoljurmanowicz/pilotdesk"  # GitHub: właściciel/repozytorium (zakładka Releases)
 PROTO = 2
 DEFAULT_PORT = 47800        # połączenia bezpośrednie (LAN / VPN / przekierowanie portu)
@@ -339,6 +339,18 @@ def parse_target(s):
         return ("id", t)
     host, port = parse_hostport(t, DEFAULT_PORT)
     return ("direct", host, port)
+
+
+def parse_relay_code(text, key=""):
+    """„adres:port#klucz” (kod serwera z instalatora) albo sam adres + osobny klucz. Zwraca (adres, klucz)."""
+    t = (text or "").strip().replace(" ", "")
+    k = (key or "").strip()
+    if "#" in t:
+        t, k = t.split("#", 1)
+    for prefix in ("pilotdesk://", "tcp://"):
+        if t.lower().startswith(prefix):
+            t = t[len(prefix):]
+    return t.rstrip("/"), k.strip()
 
 
 def relay_connect_viewer(relay_addr, relay_key, host_id):

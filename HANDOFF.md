@@ -1,6 +1,6 @@
 # PilotDesk – przekazanie projektu (handoff)
 
-Stan na: 2026-11-26 · wersja **3.13** (wydawana przez CI) · repozytorium **github.com/karoljurmanowicz/pilotdesk** (publiczne)
+Stan na: 2026-11-26 · wersja **3.14** (wydawana przez CI) · repozytorium **github.com/karoljurmanowicz/pilotdesk** (publiczne)
 
 Ten plik jest dla osoby (lub kolejnej sesji Claude), która przejmuje prace. Najpierw przeczytaj
 **„Otwarte problemy”** – pierwszy z nich zgłosił użytkownik tuż przed przekazaniem.
@@ -161,12 +161,15 @@ gdy cel w GiveFeedback zgłosi DROPEFFECT_COPY (lekkie ruchy kursora, żeby OLE 
 Folder schowka/upuszczonych plików w agencie = Temp użytkownika (`clip_temp_root`), bo z C:\Windows\Temp
 użytkownik nie może czytać plików SYSTEM. Testy CI: `drop_test` (cel = `scripts/ci_drop_target.py`, okno tkdnd).
 
-### 3.2 Łączenie przez internet (bez wspólnej sieci) – czeka na użytkownika
-Gotowe: `pd_relay.py` (serwer asyncio, bez zależności) + `scripts/install_relay.sh` (jedno polecenie:
-Python, systemd, zapora ufw/firewalld/iptables Oracle Cloud). Czekamy na informację, czy serwer użytkownika
-to VPS z SSH. Gdy serwer działa: wpisać jego adres jako domyślny (np. stała `DEFAULT_RELAY` w `pd_common.py`
-używana, gdy `cfg["relay"]` puste), podnieść `VERSION`, wypchnąć – oba komputery pobiorą aktualizację.
-Jeśli to zwykły hosting (cPanel) – relay TCP tam nie zadziała; alternatywa: Oracle Cloud Always Free.
+### 3.2 Łączenie przez internet – serwer VPS użytkownika (3.14)
+Użytkownik ma VPS z SSH (ze stroną www). Chce dostępu „jak TeamViewer”, za darmo, bez Tailscale.
+`scripts/install_relay.sh` (pobierany z `main`): Python + systemd + zapora OS; tworzy klucz `/opt/pilotdesk-relay/key`
+(przy ponownej instalacji ten sam), przekazuje go przez `EnvironmentFile` (`PILOTDESK_RELAY_KEY`) i wypisuje
+**kod serwera** `IP:47900#klucz`. W programie: Ustawienia → Serwer pośredniczący przyjmuje kod (`parse_relay_code`).
+Adresu ani klucza NIE wpisujemy do repozytorium (jest publiczne). Trasa połączenia w `ok["_route"]`
+(lan/tailscale/relay/direct); przez relay preset „Zrównoważona”, a przy RTT > 45 ms przez 4 s automatycznie
+„Zrównoważona” (o ile użytkownik nie wybrał jakości sam). `pd_diag.check_relay` sprawdza serwer, klucz i obecność
+ID. Relay: TCP_NODELAY. Port panelowej zapory dostawcy VPS (47900/TCP) użytkownik otwiera sam.
 
 ### 3.3 Niesprawdzone na prawdziwym Windows (napisane, sprawdzone tylko importy w CI)
 Usługa systemowa i agent (`pd_service.py`), tryb prywatności (`PrivacyScreen`), schowek plików CF_HDROP,

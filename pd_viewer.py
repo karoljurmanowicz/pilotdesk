@@ -243,6 +243,9 @@ class SessionView(ctk.CTkFrame):
         self.audio_on = True
         self.privacy_on = False
         self.preset = QUALITY_PRESETS[0][0]  # w sieci domowej przepustowości jest pod dostatkiem
+        self.preset_manual = False  # użytkownik sam wybrał jakość – nie zmieniamy jej automatycznie
+        self.route = ""
+        self._slow_ticks = 0
         self.reboot_pending = False
         self.reconnecting = False
         self.player = None
@@ -369,6 +372,9 @@ class SessionView(ctk.CTkFrame):
         threading.Thread(target=self._recv_loop, args=(ch, gen), daemon=True).start()
         threading.Thread(target=self._send_loop, args=(ch, gen), daemon=True).start()
         threading.Thread(target=self._pinger, args=(gen,), daemon=True).start()
+        self.route = ok.get("_route", "")
+        if not self.preset_manual:  # przez internet (serwer pośredniczący) – lżejszy obraz, płynniejsza praca
+            self.preset = QUALITY_PRESETS[1][0] if self.route == "relay" else QUALITY_PRESETS[0][0]
         for name, s in QUALITY_PRESETS:
             if name == self.preset:
                 self.send_json({"t": "settings", **s})
@@ -655,8 +661,18 @@ class SessionView(ctk.CTkFrame):
         speed = (bin_ - b0) / dt
         self.last_stat = (now, self.frames, bin_)
         parts = [self.codec.upper() if self.codec != "—" else "—"]
+        if self.route == "relay":
+            parts.append("przez internet")
         if self.rtt is not None:
             parts.append(f"{self.rtt:.0f} ms")
+            # wolne łącze (duże opóźnienie przez kilka sekund) – automatycznie lżejsza jakość
+            if not self.preset_manual and self.preset == QUALITY_PRESETS[0][0]:
+                self._slow_ticks = self._slow_ticks + 1 if self.rtt > 45 else 0
+                if self._slow_ticks >= 4:
+                    self.preset = QUALITY_PRESETS[1][0]
+                    self.send_json({"t": "settings", **QUALITY_PRESETS[1][1]})
+                    self.toast("Wolniejsze łącze – przełączam jakość obrazu na „Zrównoważona” (zmienisz w menu "
+                               "Jakość obrazu).", "info", 5000)
         parts += [f"{fps:.0f} kl/s", fmt_speed(speed)]
         if self.fb:
             parts.append(f"{self.fb.size[0]}×{self.fb.size[1]}")
@@ -822,6 +838,7 @@ class SessionView(ctk.CTkFrame):
     def _menu_quality(self):
         def pick(name, s):
             self.preset = name
+            self.preset_manual = True
             self.send_json({"t": "settings", **s})
         items = [(("✓ " if n == self.preset else "    ") + n, lambda n=n, s=s: pick(n, s)) for n, s in QUALITY_PRESETS]
         items += [None, ("    Wymuś JPEG (bez H.264)", lambda: self.send_json({"t": "settings", "codec": "jpeg"})),

@@ -36,6 +36,12 @@ id pilotdesk >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/s
   || useradd -r -M -s /sbin/nologin pilotdesk
 mkdir -p "$DIR"
 curl -fsSL "$SRC" -o "$DIR/pd_relay.py"
+# klucz serwera – tylko komputery, które go znają, mogą korzystać z serwera (przy ponownej instalacji ten sam)
+if [ ! -s "$DIR/key" ]; then
+  python3 -c "import secrets; print(secrets.token_urlsafe(18))" > "$DIR/key"
+fi
+chmod 600 "$DIR/key"
+KEY=$(cat "$DIR/key")
 chown -R pilotdesk: "$DIR"
 
 echo "==> Usługa systemd pilotdesk-relay"
@@ -48,6 +54,7 @@ Wants=network-online.target
 [Service]
 User=pilotdesk
 WorkingDirectory=$DIR
+EnvironmentFile=-$DIR/env
 ExecStart=$(command -v python3) $DIR/pd_relay.py --port $PORT --db $DIR/relay_ids.json
 Restart=always
 RestartSec=3
@@ -60,6 +67,9 @@ PrivateTmp=true
 [Install]
 WantedBy=multi-user.target
 EOF
+echo "PILOTDESK_RELAY_KEY=$KEY" > "$DIR/env"
+chmod 600 "$DIR/env"
+chown pilotdesk: "$DIR/env"
 systemctl daemon-reload
 systemctl enable --now pilotdesk-relay
 systemctl restart pilotdesk-relay
@@ -83,12 +93,15 @@ if systemctl is-active --quiet pilotdesk-relay; then
   echo
   echo "======================================================================"
   echo " Serwer pośredniczący PilotDesk działa."
-  echo " Adres do wpisania w PilotDesk (Ustawienia -> Serwer pośredniczący):"
   echo
-  echo "     $IP:$PORT"
+  echo " KOD SERWERA – skopiuj i wklej w PilotDesk na każdym komputerze"
+  echo " (Ustawienia -> Serwer pośredniczący -> Zapisz):"
   echo
-  echo " Jeśli serwer stoi w chmurze (Oracle, AWS, Azure, Hetzner…), otwórz też"
-  echo " port TCP $PORT w panelu dostawcy (Security List / Security Group / Firewall)."
+  echo "     $IP:$PORT#$KEY"
+  echo
+  echo " Nie udostępniaj tego kodu innym osobom."
+  echo " Jeśli dostawca serwera ma w panelu zaporę (Firewall / Security Group),"
+  echo " otwórz w niej port TCP $PORT."
   echo "======================================================================"
 else
   echo "Usługa nie wystartowała – zobacz: journalctl -u pilotdesk-relay -n 50" >&2

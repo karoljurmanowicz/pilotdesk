@@ -67,9 +67,16 @@ przeskokiem) oraz monitor drugiego komputera.
 ## Łączenie przez internet
 
 * **W tej samej sieci:** wpisz adres IP (widać go w programie).
-* **Po ID, jak w AnyDesk:** na dowolnym serwerze z publicznym IP uruchom
-  `python3 pd_relay.py --port 47900 --key KLUCZ` (wystarczy sam Python, bez bibliotek). Potem w
-  **Ustawienia → Sieć** każdego komputera wpisz adres serwera i klucz.
+* **Po ID z każdego miejsca, jak w TeamViewerze:** na serwerze VPS z Linuksem (dostęp SSH) uruchom jedno
+  polecenie:
+
+  ```
+  curl -fsSL https://raw.githubusercontent.com/karoljurmanowicz/pilotdesk/main/scripts/install_relay.sh | sudo bash
+  ```
+
+  Skrypt instaluje serwer pośredniczący (osobny port 47900 – istniejąca strona internetowa działa dalej)
+  i wypisuje **kod serwera** (`adres:47900#klucz`). Wklej go w **Ustawienia → Serwer pośredniczący → Zapisz**
+  na każdym komputerze. Jeśli dostawca VPS ma w panelu zaporę, otwórz w niej port TCP 47900.
 * **Inne sposoby:** Tailscale lub ZeroTier (wpisujesz adres 100.x.x.x) albo przekierowanie portu TCP 47800
   na routerze.
 

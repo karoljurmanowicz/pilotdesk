@@ -64,7 +64,42 @@ def _probe_hello(ip, port, timeout=6):
     return OK, f"{ip}:{port} – PilotDesk „{hello.get('name', '?')}” odpowiada; przyjmuje połączenia: {', '.join(modes)}"
 
 
-def check_target(target, extra_ips=(), my_id=None, relay=""):
+def check_relay(relay, key, host_id):
+    """Czy serwer pośredniczący działa i czy komputer o tym ID jest na nim zarejestrowany (= dostępny z internetu)."""
+    from pd_common import DEFAULT_RELAY_PORT, parse_hostport, recv_line, send_line
+    out = []
+    try:
+        h, p = parse_hostport(relay, DEFAULT_RELAY_PORT)
+        s = socket.create_connection((h, p), timeout=8)
+    except OSError as e:
+        out.append((BAD, f"Serwer pośredniczący {relay} nie odpowiada ({e.strerror or e}). Sprawdź internet; na "
+                         "serwerze – czy działa usługa i czy port jest otwarty w zaporze dostawcy."))
+        return out
+    try:
+        s.settimeout(25)
+        send_line(s, {"op": "connect", "id": host_id, "key": key or ""})
+        r = recv_line(s)
+    except Exception as e:
+        out.append((BAD, f"Serwer pośredniczący nie odpowiedział poprawnie: {e}"))
+        return out
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
+    if r.get("ok"):
+        out.append((OK, f"Serwer pośredniczący {relay} działa, a komputer {format_id(host_id)} jest na nim "
+                        "dostępny – połączenie przez internet jest możliwe."))
+    else:
+        err = r.get("error", "?")
+        hint = ("Na tamtym komputerze wklej ten sam kod serwera (Ustawienia → Serwer pośredniczący) i sprawdź, czy "
+                "jest włączony." if "offline" in err else
+                "Wklej kod serwera jeszcze raz – klucz się nie zgadza." if "klucz" in err else "")
+        out.append((BAD, f"Serwer pośredniczący działa, ale: {err}. {hint}".strip()))
+    return out
+
+
+def check_target(target, extra_ips=(), my_id=None, relay="", relay_key=""):
     """Sprawdza krok po kroku, czy da się połączyć z `target` (ID albo adres). Zwraca listę (znak, tekst)."""
     import pd_discovery
     out = []
@@ -80,10 +115,12 @@ def check_target(target, extra_ips=(), my_id=None, relay=""):
             found = None
             out.append((BAD, f"Wyszukiwanie nie działa: {e}"))
         if not found:
-            out.append((BAD, "Nie znaleziono. Na tamtym komputerze sprawdź, czy PilotDesk jest uruchomiony i ma "
-                             "włączony „Zdalny dostęp”, i czy oba komputery są w tej samej sieci (albo w Tailscale)."))
             if relay:
-                out.append((INFO, f"Ustawiony jest serwer pośredniczący {relay} – połączenie spróbuje przez niego."))
+                out.append((INFO, "Nie ma go w tej sieci – sprawdzam połączenie przez internet (serwer pośredniczący)…"))
+                return out + check_relay(relay, relay_key, hid)
+            out.append((BAD, "Nie znaleziono. Na tamtym komputerze sprawdź, czy PilotDesk jest uruchomiony i ma "
+                             "włączony „Zdalny dostęp”. Spoza sieci domowej potrzebny jest serwer pośredniczący "
+                             "(Ustawienia → Serwer pośredniczący)."))
             return out
         ips = found.get("ips") or [found["ip"]]
         port = int(found.get("port") or 0)

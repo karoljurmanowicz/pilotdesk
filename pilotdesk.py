@@ -21,7 +21,8 @@ import pd_install as INST  # noqa: E402
 from pd_common import (  # noqa: E402
     DEFAULT_PORT, VERSION, AuthError, b64d, b64e, config_path, derive_password_key, device_key, ensure_host_identity,
     format_id, get_local_ips, has_password, host_config_path, hostname, load_config, machine_config_path,
-    open_tcp, parse_target, relay_connect_viewer, save_config, send_wol, service_mode, set_host_password,
+    open_tcp, parse_relay_code, parse_target, relay_connect_viewer, save_config, send_wol, service_mode,
+    set_host_password,
     update_source, username, viewer_handshake,
 )
 
@@ -880,11 +881,13 @@ class App:
         U.section(p, "sieć", padx=40, pady=(22, 10))
         c = U.card(p)
         c.pack(fill="x", padx=40)
-        r = self._setting_row(c, "Serwer pośredniczący", "Adres serwera z pd_relay.py – łączenie po ID przez internet.", first=True)
-        self.s_relay = U.entry(r.right, "serwer.pl:47900", width=240, height=34, mono=True, size=12)
+        r = self._setting_row(c, "Serwer pośredniczący", "Dostęp po ID z każdej sieci (przez internet). Wklej tu KOD "
+                                                         "SERWERA wypisany przy instalacji i kliknij „Zapisz” na dole.",
+                              first=True)
+        self.s_relay = U.entry(r.right, "adres:47900#klucz", width=240, height=34, mono=True, size=12)
         self.s_relay.pack()
         self.s_relay.insert(0, self.hcfg.get("relay", ""))
-        r = self._setting_row(c, "Klucz serwera", "Jeśli serwer został uruchomiony z --key.")
+        r = self._setting_row(c, "Klucz serwera", "Uzupełnia się sam po wklejeniu kodu serwera.")
         self.s_rkey = U.entry(r.right, "", show="•", width=240, height=34)
         self.s_rkey.pack()
         self.s_rkey.insert(0, self.hcfg.get("relay_key", ""))
@@ -952,8 +955,14 @@ class App:
         except Exception:
             self.toast("Nieprawidłowy numer portu.", "error")
             return
-        self.hcfg["relay"] = self.s_relay.get().strip()
-        self.hcfg["relay_key"] = self.s_rkey.get().strip()
+        relay, key = parse_relay_code(self.s_relay.get(), self.s_rkey.get())
+        if relay != self.s_relay.get().strip() or key != self.s_rkey.get().strip():
+            self.s_relay.delete(0, "end")
+            self.s_relay.insert(0, relay)
+            self.s_rkey.delete(0, "end")
+            self.s_rkey.insert(0, key)
+        self.hcfg["relay"] = relay
+        self.hcfg["relay_key"] = key
         self.hcfg["listen_port"] = port
         self.hcfg["direct_enabled"] = bool(self.s_direct.get())
         save_config(self.cfg)
@@ -1023,7 +1032,7 @@ class App:
             import pd_diag
             try:
                 lines = pd_diag.check_target(target, extra_ips=extra, my_id=self.hcfg.get("host_id"),
-                                             relay=self.hcfg.get("relay", ""))
+                                             relay=self.hcfg.get("relay", ""), relay_key=self.hcfg.get("relay_key", ""))
                 text = pd_diag.format_lines(lines)
             except Exception as ex:
                 text = f"Błąd sprawdzania: {ex}"
@@ -1348,6 +1357,10 @@ class App:
         elif on:
             mode = "usługa" if self.service else "aplikacja"
             state, color = f"Gotowy · {'hasło ustawione' if pw else 'tylko z akceptacją'} · {mode}", T.GREEN
+            if self.hcfg.get("relay"):
+                rs = str(getattr(self.host, "relay_status", "") or "")
+                state += (" · dostępny z internetu" if rs.startswith("połączony")
+                          else " · brak połączenia z serwerem pośredniczącym")
         elif not pw and not self.hcfg.get("ask_enabled", True):
             state, color = "Ustaw hasło, aby włączyć dostęp", T.AMBER
         else:
@@ -1461,7 +1474,7 @@ class App:
                     sock = open_tcp(ip, found["port"], timeout=5)
                     if e:
                         e["ip"] = ip
-                    return sock
+                    return sock, ("tailscale" if ip.startswith("100.") else "lan")
                 except OSError as ex:
                     problems.append(f"{ip}:{found['port']} – {self._neterr(ex)}")
             if found.get("callback"):
@@ -1470,20 +1483,27 @@ class App:
                         sock = pd_discovery.request_callback(ip, host_id)
                         if e:
                             e["ip"] = ip
-                        return sock
+                        return sock, ("tailscale" if ip.startswith("100.") else "lan")
                     except OSError as ex:
                         problems.append(f"połączenie zwrotne z {ip} – {self._neterr(ex)}")
         relay = self.hcfg.get("relay", "")
         if relay:
-            return relay_connect_viewer(relay, self.hcfg.get("relay_key", ""), host_id)
+            try:
+                return relay_connect_viewer(relay, self.hcfg.get("relay_key", ""), host_id), "relay"
+            except ConnectionError as ex:
+                raise ConnectionError(f"Serwer pośredniczący: {ex}. Sprawdź, czy tamten komputer jest włączony "
+                                      "i ma wpisany ten sam kod serwera (Ustawienia → Serwer pośredniczący).") from None
+            except OSError as ex:
+                raise ConnectionError(f"Nie można połączyć się z serwerem pośredniczącym {relay} "
+                                      f"({self._neterr(ex)}). Sprawdź połączenie z internetem.") from None
         if found:
             raise ConnectionError(
                 f"Komputer {name} jest widoczny w sieci, ale nie przyjmuje połączenia ({problems[0] if problems else '?'}). "
                 f"Na komputerze {name} otwórz PilotDesk → Dostęp → „Napraw zaporę” i spróbuj ponownie.")
         raise ConnectionError(
             f"Nie znaleziono komputera {format_id(host_id)}. Sprawdź, czy jest włączony i ma włączony „Zdalny dostęp”. "
-            "Przez internet (poza siecią domową) komputery łączą się, gdy oba mają Tailscale albo ustawiony "
-            "serwer pośredniczący.")
+            "Spoza sieci domowej łączysz się przez serwer pośredniczący: wklej kod serwera w Ustawieniach na obu "
+            "komputerach.")
 
     @staticmethod
     def _neterr(ex):
@@ -1501,9 +1521,10 @@ class App:
             mode = "password" if (password or saved.get("key")) else "ask"
         kind = parse_target(target)
         if kind[0] == "id":
-            sock = self._connect_by_id(kind[1])
+            sock, route = self._connect_by_id(kind[1])
         else:
             sock = open_tcp(kind[1], kind[2])
+            route = "tailscale" if kind[1].startswith("100.") else "direct"
         try:
             sock.settimeout(30)
 
@@ -1521,6 +1542,7 @@ class App:
             info = {"client": f"{username()}@{hostname()}", "caps": viewer_caps(), **(extra or {})}
             ch, hello, ok, pw_key = viewer_handshake(sock, key_provider, info, mode=mode, on_code=on_code, dev_key=dk)
             sock.settimeout(60)
+            ok["_route"] = route  # lan / tailscale / relay / direct – do doboru jakości obrazu
             return ch, hello, ok, pw_key
         except Exception:
             sock.close()

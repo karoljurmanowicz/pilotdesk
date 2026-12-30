@@ -63,6 +63,11 @@ class Relay:
     async def handle(self, reader, writer):
         peer = writer.get_extra_info("peername")
         ip = peer[0] if peer else "?"
+        try:  # małe pakiety (ruch myszy, klawisze) bez opóźnienia Nagle'a
+            import socket
+            writer.get_extra_info("socket").setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except Exception:
+            pass
         keep_open = False
         try:
             if not self.rate_ok(ip):
