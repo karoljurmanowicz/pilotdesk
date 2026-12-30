@@ -6,6 +6,7 @@
 - Przez internet obraz startuje w jakości „Zrównoważona”, a przy wolnym łączu (duże opóźnienie) PilotDesk sam przełącza jakość na lżejszą – chyba że wybierzesz ją ręcznie.
 - „Sprawdź połączenie” sprawdza też serwer pośredniczący: czy działa, czy klucz się zgadza i czy drugi komputer jest na nim dostępny.
 - Serwer pośredniczący wysyła ruchy myszy i klawisze bez opóźnienia (szybsza reakcja przez internet).
+- Instalacja serwera na własnym serwerze VPS (Linux, SSH) jednym poleceniem – opis w README. Istniejąca strona internetowa na tym serwerze działa dalej bez zmian (serwer PilotDesk używa osobnego portu 47900).
 
 ## 3.13
 - Pliki przeciągnięte z Eksploratora na okno sesji trafiają DOKŁADNIE tam, gdzie je upuścisz na komputerze zdalnym: na pulpit, do otwartego folderu albo prosto do programu (np. Photoshop, przeglądarka) – jak przy zwykłym przeciąganiu na jednym komputerze. Gdy w tym miejscu nie da się upuścić pliku, zapisuje się na pulpicie, a PilotDesk mówi, gdzie jest.
