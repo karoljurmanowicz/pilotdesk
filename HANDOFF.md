@@ -1,256 +1,167 @@
 # PilotDesk – przekazanie projektu (handoff)
 
-Stan na: 2026-11-26 · wersja **3.14** (wydawana przez CI) · repozytorium **github.com/karoljurmanowicz/pilotdesk** (publiczne)
+Stan na: **2026-12-30** · ostatnie wydanie: **3.13** · na gałęzi roboczej gotowa **3.14** (testy CI zielone,
+**czeka na zgodę użytkownika na wydanie**) · repozytorium **github.com/karoljurmanowicz/pilotdesk** (**publiczne**)
+· gałąź robocza: `claude/nice-babbage-ol4b2p`
 
-Ten plik jest dla osoby (lub kolejnej sesji Claude), która przejmuje prace. Najpierw przeczytaj
-**„Otwarte problemy”** – pierwszy z nich zgłosił użytkownik tuż przed przekazaniem.
+Plik dla osoby (albo kolejnej sesji Claude), która przejmuje prace. Najpierw przeczytaj **§3 „Co teraz”**.
 
 ---
 
 ## 1. Czym jest PilotDesk
 
-Własny zdalny pulpit (w stylu AnyDesk) do łączenia się między **własnymi komputerami użytkownika** (Windows 10/11).
-Python 3.12 + customtkinter, budowany do jednego pliku `PilotDesk.exe` (PyInstaller), który jest jednocześnie
-instalatorem. Interfejs i komunikaty – **po polsku**.
+Własny zdalny pulpit (w stylu TeamViewer/AnyDesk) do łączenia się między **własnymi komputerami użytkownika**
+(Windows 10/11). Python 3.12 + customtkinter, budowany do jednego pliku `PilotDesk.exe` (PyInstaller onefile),
+który jest jednocześnie instalatorem. Interfejs i komunikaty – **po polsku**.
 
-Funkcje (wszystkie zaimplementowane): sterowanie w oknie sesji z kartami, wideo H.264 (fallback JPEG), dźwięk
-(Opus), schowek tekst + pliki (Ctrl+C/Ctrl+V), menedżer plików, czat, tryb prywatności, zdalny restart
-z ponownym łączeniem, Wake-on-LAN, połączenia bez hasła z „Akceptuj/Odrzuć” + „Zapamiętaj ten komputer”,
-wyszukiwanie komputerów po ID w LAN/Tailscale bez serwera, połączenie zwrotne (gdy zapora blokuje), wspólna
-mysz i klawiatura (przejście kursorem przez krawędź ekranu), usługa Windows (ekran logowania/UAC),
-automatyczne aktualizacje z GitHub Releases, dziennik zdarzeń z wykrywaniem zawieszeń.
+Funkcje: sterowanie w oknie sesji z kartami; wideo H.264 (tryb „ostry tekst” 4:4:4) z zapasowym JPEG; menu „Skala
+obrazu” (Dopasuj / ostre piksele / 100 / 150 / 200 %) i zmiana rozdzielczości komputera zdalnego; dźwięk (Opus);
+wspólny schowek tekst + pliki (Ctrl+C/Ctrl+V); menedżer plików w stylu Eksploratora (drzewo + kolumny, przeciąganie
+między panelami); przeciąganie plików z Eksploratora na okno sesji – plik ląduje **dokładnie w miejscu upuszczenia**
+na komputerze zdalnym (pulpit / folder / program); czat; tryb prywatności; zdalny restart z ponownym łączeniem;
+Wake-on-LAN; połączenia bez hasła z „Akceptuj/Odrzuć” + „Zapamiętaj ten komputer”; wyszukiwanie po ID w LAN
+i Tailscale bez serwera; połączenie zwrotne; **łączenie po ID przez internet przez własny serwer pośredniczący**;
+wspólna mysz i klawiatura (przejście kursorem przez krawędź); usługa Windows (ekran logowania/UAC, programy
+uruchomione jako administrator); automatyczne aktualizacje z GitHub Releases (także usługi); dziennik zdarzeń
+z wykrywaniem zawieszeń; „Sprawdź połączenie” (diagnoza krok po kroku) i „Zapisz raport” (zip z dziennikami).
 
-## 2. Użytkownik i jego środowisko (ważne przy diagnozie)
+## 2. Użytkownik i jego środowisko
 
-- Komunikuje się po polsku, nie jest programistą – oczekuje prostych instrukcji krok po kroku i maksymalnie
-  prostej obsługi („aplikacja ma być jak najprostsza i intuicyjna”).
-- **Dwa komputery z Windows** w tej samej sieci domowej:
-  - PC 1 ma **Tailscale**.
-  - PC 2 (Windows 11) ma **Wi-Fi + kabel Ethernet do urządzenia (drukarki)** – ta druga karta prawdopodobnie ma
-    własny, niedziałający DNS (stąd wcześniejsze problemy z aktualizacjami). **Nie można na nim zainstalować
-    Tailscale.** Oprogramowanie drukarki często działa jako administrator.
-  - Nazwy komputerów, ich ID i adresy IP celowo nie są tu zapisane (repozytorium jest publiczne) – poproś
-    użytkownika albo zobacz w programie.
-- Chce łączyć się **przez internet bez wspólnej sieci** → wybrał **własny serwer pośredniczący**. Ma serwer ze
-  stroną internetową – **nie wiemy jeszcze, czy to VPS z SSH, czy zwykły hosting** (pytanie wisi, patrz §8).
-- Pierwsza wersja 3.0 była zainstalowana z paczki zip (bez źródła aktualizacji); od 3.2+ aktualizacje działają
-  z programu, ale na PC 2 trzeba było aktualizować ręcznie z GitHub Releases.
+- Pisze po polsku, **nie jest programistą** – proste instrukcje krok po kroku, jak najprostsza obsługa.
+- **Wydanie (push na `main`) tylko po jego wyraźnej zgodzie** – zapytaj przed każdym wydaniem (inaczej
+  zabezpieczenia sesji blokują push).
+- Dwa komputery z Windows w tej samej sieci domowej:
+  - **PC 1** – komputer, z którego zwykle steruje; monitor **4K**; ma Tailscale.
+  - **PC 2** – Windows 11, monitor 1080p, Wi-Fi + druga karta Ethernet do drukarki (ta karta ma problematyczny
+    DNS). **Nie da się zainstalować Tailscale.** Działa w **trybie usługi systemowej**, bo program drukarki
+    (PrintExp) chodzi jako administrator i bez usługi Windows blokuje w nim kliknięcia (UIPI).
+  - Nazw komputerów, ID i adresów **nie zapisujemy w repozytorium** (jest publiczne) – zobacz w programie albo
+    zapytaj użytkownika.
+- Chce dostępu **„jak TeamViewer”: z każdej sieci, za darmo, bez Tailscale**. Ma **VPS z dostępem SSH**, na którym
+  stoi jego strona www → serwer pośredniczący PilotDesk ma stanąć obok strony (osobny port 47900).
+  **Nikt (także Claude) nie ma dostępu do tego VPS-a** – instalację robi użytkownik sam, wg instrukcji.
 
-## 3. Otwarte problemy (priorytet)
+## 3. Co teraz (priorytet)
 
-### 3.1 [3.6 – POPRAWKA WYDANA, CZEKA NA POTWIERDZENIE] Przyciski myszy nie działają w oknie sesji
-Zgłoszenie (po 3.5): *„przyciski myszki nie działają we współdzielonym ekranie”* – ruch działał, kliknięcia nie.
+1. **Wydać 3.14** po zgodzie użytkownika (push gałęzi na `main`, workflow zbuduje i opublikuje). Skrypt instalacji
+   serwera pobiera się z `main`, więc bez wydania nowa wersja skryptu (klucz + kod serwera) nie jest dostępna.
+2. **Przeprowadzić użytkownika przez instalację serwera na VPS** (krok po kroku, po polsku):
+   1. Zalogować się przez SSH (Windows: Terminal / PowerShell: `ssh użytkownik@adres-serwera`).
+   2. Wkleić: `curl -fsSL https://raw.githubusercontent.com/karoljurmanowicz/pilotdesk/main/scripts/install_relay.sh | sudo bash`
+   3. Skopiować wypisany **KOD SERWERA** (`adres:47900#klucz`) – nie udostępniać innym.
+   4. Jeśli dostawca VPS ma w panelu zaporę (Firewall / Security Group) – otworzyć **TCP 47900**.
+   5. Na **każdym** komputerze: PilotDesk → Ustawienia → Serwer pośredniczący → wkleić kod → **Zapisz** (na dole).
+      Na PC 2 (tryb usługi) zapis trafia do `host.json` usługi – agent sam się przełączy.
+   6. Sprawdzić: na ekranie „Połącz” w karcie „Ten komputer” ma być „… · dostępny z internetu”; z innej sieci
+      (np. telefon jako hotspot) połączyć się po ID. W razie problemu: „Sprawdź połączenie” (sprawdza serwer,
+      klucz i czy drugi komputer jest na nim zarejestrowany).
+   Jeżeli to jednak nie VPS (cPanel/DirectAdmin) – nie zadziała; alternatywa: darmowy Oracle Cloud „Always Free”.
+3. **Niepotwierdzone przez użytkownika na prawdziwych komputerach** (w CI na Windows działa): upuszczanie
+   z Eksploratora w miejscu (3.13), pliki przez schowek w trybie usługi (3.11–3.13), zmiana rozdzielczości zdalnej,
+   jakość obrazu na 4K, przycisk „Napraw usługę”. Przy zgłoszeniu: poprosić o „Zapisz raport” z obu komputerów.
+4. Pomysły na później: podpis cyfrowy exe (SmartScreen, antywirusy); przejście z onefile na onedir (szybszy start,
+   koniec problemów z procesem-opakowaniem); domyślny serwer pośredniczący bez wpisywania kodu wymagałby
+   przechowywania adresu poza publicznym repo (np. „kod konfiguracji” przekazywany między komputerami w LAN).
 
-Co zrobiono w 3.6:
-1. **Znaleziony i naprawiony błąd we „Wspólnej myszy”** (odtworzony w teście): `HostSession` przesuwa kursor,
-   pynput przekazuje taki ruch do `EdgeSwitch` w tym samym procesie (`Controller._emit`), więc zdalny ruch do
-   krawędzi ekranu przełączał wspólną mysz na drugi komputer → haki `suppress=True` połykały wszystkie
-   kliknięcia (`SetCursorPos` omija hak, więc ruch nadal działał). Teraz `EdgeSwitch` ignoruje ruchy
-   `injected` i ruchy w ciągu 1 s od zdalnego wejścia (`pd_common.note_remote_input/remote_input_recent`).
-   Uwaga: w trybie usługi (agent w osobnym procesie) działa tylko flaga `injected` (LLMHF_INJECTED).
-2. Mysz w Windows przez własne `SendInput` (`pd_winutil.mouse_move/mouse_button/mouse_wheel`):
-   `SetCursorPos` + zdarzenie z `MOVE|ABSOLUTE|VIRTUALDESK` i przyciskiem, znacznik `dwExtraInfo=PD_INPUT_TAG`,
-   sprawdzanie wyniku; odrzucenie (np. błąd 5 – ekran blokady/UAC) → wpis w dzienniku i toast u przeglądającego.
-   Przy wyjątku automatyczny powrót do pynput. Klawiatura nadal przez pynput.
-3. UIPI: `_check_uipi(point)` sprawdza okno **pod kursorem** (`window_info_at`), dla klawiszy – pierwszy plan.
-4. Dziennik: tryb DPI + ekran wirtualny + monitory mss na starcie sesji, pierwsze 6 zdarzeń przycisków
-   z wynikiem (host) i pierwsze 3 kliknięcia z pozycją (przeglądający).
-5. Autotest CI (`launcher.mouse_selftest`): rozmiar struktury INPUT (musi być 40/28 – inaczej błąd wydania)
-   oraz prawdziwe kliknięcie w okno Tk na maszynie Windows (`click_received` – tylko informacyjnie).
+## 4. Historia problemów i wnioski techniczne (najważniejsze – nie powtarzać błędów)
 
-Jeśli problem wróci: poprosić o `pilotdesk.log` z **obu** komputerów (Ustawienia → Dziennik zdarzeń → Otwórz)
-i szukać linii „Mysz: …”, „Okno sesji …: klik”, „Wspólna mysz: przejście”, „odrzucone przez Windows”.
-Pozostałe hipotezy: UIPI (program DTF jako administrator → usługa systemowa), DPI (porównać „DPI-awareness”,
-„ekran wirtualny” i monitory mss w dzienniku).
+| Wersja | Problem użytkownika | Przyczyna → naprawa |
+|---|---|---|
+| 3.6 | Kliknięcia nie działają (ruch tak) | „Wspólna mysz”: pynput przekazuje programowe ruchy do `EdgeSwitch` w tym samym procesie → zdalny ruch do krawędzi przełączał mysz i haki `suppress=True` zjadały kliknięcia. `EdgeSwitch` ignoruje `injected` i ruchy do 1 s po zdalnym wejściu. Mysz w Windows przez własne `SendInput` (`pd_winutil.mouse_*`) z kontrolą wyniku. |
+| 3.7 | Po włączeniu usługi brak połączeń | Usługa działa z kopii w Program Files bez reguły zapory (dla SYSTEM Windows nie pyta). `set_firewall_rules` przy instalacji i starcie usługi. |
+| 3.8 | Zawieszona kopia; „Połączenie zostało zamknięte” | Drugie uruchomienie wykrywa zawieszoną kopię (sygnał życia) i ją zamyka; elewacja (UAC) poza wątkiem okna; host wysyła jawny powód odmowy (`_refuse`); „Sprawdź połączenie”, „Zapisz raport”. |
+| 3.9 | Okno zawiesza się na stałe | **Cykliczny GC w wątku pobocznym niszczył obiekty Tk** (CTkFont) → zakleszczenie z `Thread.start()`. `gc.disable()` w `run_gui` + `App._gc_tick` w wątku okna. **Nie włączać GC w procesie okna.** |
+| 3.9 | „Połączenie zostało zamknięte” (PC 2) | **Onefile = 2 procesy** (opakowanie + program); usługa zabijała tylko opakowanie → osierocony agent działał z podmienionego exe („Error -3 while decompressing data”). `kill_stray_agents()` (PowerShell CIM po `--agent`), agent kończy pracę, gdy exe się zmienił. |
+| 3.9 | Zamykanie okna wisi | `makefile().close()` czeka na blokadę czytającego wątku → `_shutdown(sock)`. |
+| 3.9 | Błędy odczytu `sc`/`netsh` | Wyjście w kodowaniu konsoli → `encoding="oem", errors="replace"` (`CON_ENC`). |
+| 3.10 | Okienko „Sesja zdalna aktywna” przeszkadza | Minimalizacja do karteczki „● Zdalnie” (`ConnectedBanner`), zapamiętane. Celowo nie da się ukryć całkiem. |
+| 3.11 | Słaba jakość 1080p na 4K | Domyślnie 4 Mbit/s i 4:2:0 + rozmyte skalowanie. Teraz libx264 yuv444p + CRF, limit skalowany do pikseli, skala ≈2× → NEAREST. |
+| 3.11 | Ctrl+C/Ctrl+V plików nie działa | `OpenClipboard(NULL)` + `EmptyClipboard` → `SetClipboardData` cicho zawodzi. Okno-właściciel schowka na wątek. **SYSTEM (agent) nie dostaje danych CF_HDROP użytkownika** → w trybie usługi pliki zgłasza okno programu (`_clip_watch` → `clip_files`). |
+| 3.11 | — | Przeciąganie z Eksploratora (tkdnd): **soundcard ustawiał COM wątku okna na MTA**, a OLE wymaga STA → tkdnd ładowany zaraz po utworzeniu okna (`pd_files.preload`), MTA trzyma osobny wątek. |
+| 3.12 | „Usługa systemowa nie odpowiada” po aktualizacji | Okno prosiło agenta o aktualizację; aktualizator był potomkiem agenta, a zatrzymanie usługi robiło `taskkill /T` → zabijało aktualizator. `_kill` zamyka tylko procesy `--agent`; aktualizator zawsze uruchamia usługę (finally). Przycisk „Napraw usługę”. |
+| 3.13 | Plik ma lądować tam, gdzie upuszczam | `pd_dragdrop.drop_at`: OLE `DoDragDrop` z obiektem danych powłoki (`SHCreateDataObject`) i **własnym IDropSource przez ctypes** (pywin32 gubił wynik `QueryContinueDrag` → wieczne przeciąganie). **Bez wciśniętego przycisku Windows nie przekazuje ruchów do pętli DoDragDrop** → przycisk wciskany na prawie niewidocznym własnym okienku, puszczany gdy cel przyjmie (`GiveFeedback`). Tryb usługi: upuszcza okno programu (konto użytkownika). Pliki agenta w Temp użytkownika (C:\Windows\Temp jest dla użytkownika nieczytelny). |
+| 3.14 | Dostęp z każdego miejsca, za darmo | Własny serwer pośredniczący na VPS użytkownika: klucz + „kod serwera”, `parse_relay_code`, trasa w `ok["_route"]`, jakość „Zrównoważona” przez internet i auto-obniżanie przy RTT > 45 ms, `pd_diag.check_relay`, TCP_NODELAY w relay. |
 
-### 3.1b [3.7] „Po włączeniu usługi systemowej nie mogę się połączyć”
-Przyczyna (najbardziej prawdopodobna): usługa działa z `C:\Program Files\PilotDesk\PilotDesk.exe`, a reguła zapory
-była tylko dla `%LOCALAPPDATA%\Programs\PilotDesk\PilotDesk.exe`; dla procesów SYSTEM Windows nie pyta o zgodę.
-3.7: `pd_service.set_firewall_rules` (reguła „PilotDesk Service”: program + UDP 47802) przy instalacji i przy
-każdym starcie usługi, gdy jej brak; „Napraw zaporę” obejmuje też usługę; `trusted` w `HOST_KEYS`.
-Dzienniki usługi: `%PROGRAMDATA%\PilotDesk\logs\{service,agent,install-service}.log`.
-**Usługa przetestowana na Windows (CI):** workflow `service-test.yml` (gałęzie `claude/**`) +
-`scripts/ci_service_test.py` – instalacja, agent w sesji konsoli, połączenie hasłem przez 127.0.0.1 i adres LAN,
-obraz, kliknięcia (SendInput OK), wyszukiwanie po ID, odinstalowanie – wszystko działa. Niesprawdzone: tryb
-„Akceptuj/Odrzuć” przez okno (kanał 127.0.0.1:47803), ekran logowania/UAC. Zapora na maszynach CI jest zapewne
-wyłączona, więc sama reguła zapory nie jest tam weryfikowana.
-
-### 3.1c [OTWARTE] PC 2 po ponownej instalacji: „Połączenie zostało zamknięte”
-PC 2 zawieszał się, użytkownik odinstalował i zainstalował program od nowa (nowe ID **142 818 599**).
-PC 1 widzi go w „W Twojej sieci”, ale łączenie (bez hasła, „Akceptuj/Odrzuć”) kończyło się „Połączenie zostało
-zamknięte” = host zamknął gniazdo **przed wysłaniem hello**. Przyczyna nieznana (brak dziennika z PC 2).
-3.8: jawna odmowa z powodem (`pd_host._refuse`), „Sprawdź połączenie” (`pd_diag.check_target`) i „Zapisz raport”
-(`pd_diag.make_report`) – poprosić użytkownika o wynik sprawdzenia z PC 1 i raport z PC 2.
-
-### 3.1d [3.8] Przegląd całego programu – co poprawiono
-- Zawieszona kopia: `SingleInstance` odpowiada „ok/hung <pid>” (sygnał życia z `App._poll`), drugie uruchomienie
-  zabija zawieszoną kopię (`pd_install.kill_instance`); `install()`/`uninstall()` używają `close_running_instance`.
-- `run_elevated(wait=True)` nie jest już wołane w wątku okna (usługa, zapora) – zdarzenie okna `"call"`.
-- `service_mode()` = host.json **i** usługa w rejestrze (`service_registered`); agent bez `host_id` nie udostępnia.
-- `ServiceHostProxy.connected` – okno pokazuje „Usługa nie odpowiada”; starszy agent dostaje `op: update`
-  (`service_update_check`), usługa sprawdza aktualizacje po 2 min i co 3 h.
-- Ekran hosta: limit 5 s na potwierdzenia klatek (`inflight`).
-- Testy CI na Windows: `scripts/ci_service_test.py` (usługa) i `scripts/ci_app_test.py` (okno, tryb bez hasła;
-  `PILOTDESK_TEST_AUTOACCEPT=1` klika „Akceptuj” automatycznie – zmienna tylko dla testów).
-
-### 3.1e [3.9] Diagnoza z dziennika PC 2 (pilotdesk.log przesłany przez użytkownika)
-- **Zawieszenia okna na stałe**: stos `_scan_nearby → Thread.start → wait` + wątek `work` w `tkinter/font.py __del__`
-  = zakleszczenie: cykliczny GC uruchomiony w wątku pobocznym niszczy obiekty Tk (CTkFont), Tk czeka na wątek
-  główny, a ten czeka w `Thread.start()`. Odtworzone testem. Naprawa: `gc.disable()` w `run_gui`
-  + `App._gc_tick` (gc.collect w wątku okna co 1 s, pełne co 15 s). Nie włączać GC z powrotem w procesie okna.
-- **„Połączenie zostało zamknięte”**: agent usługi logował „Error -3 while decompressing data” – osierocony
-  proces agenta (onefile = opakowanie + właściwy proces; usługa zabijała tylko opakowanie) działał z podmienionego
-  pliku exe i nie mógł doczytać modułów z PYZ. Naprawa: `kill_stray_agents()` (PowerShell CIM po linii poleceń
-  `--agent`) przy starcie usługi/instalacji/aktualizacji/odinstalowaniu, `_kill_tree` (taskkill /T), agent kończy
-  pracę, gdy exe się zmienił albo usługa zniknęła (`_agent_obsolete`). Test CI: ponowna instalacja → ≤ 2 procesy
-  agenta, po odinstalowaniu 0.
-- **Zamykanie okna wisiało** w `ServiceHostProxy.stop` (`makefile().close()` czeka na blokadę czytającego wątku);
-  to samo w `ControlServer` przy nowym kliencie. Naprawa: `_shutdown(sock)`.
-- **UnicodeDecodeError cp1250** przy `sc`/`netsh`/`netstat`: `encoding="oem", errors="replace"` (`CON_ENC`).
-- Potwierdzone UIPI: „Okno „PrintExp” działa jako administrator” – kliknięcia w programie drukarki wymagają usługi.
-- U użytkownika na PC 2 mogą wciąż działać stare osierocone agenty (3.6/3.7): po aktualizacji do 3.9 trzeba raz
-  „Dostęp → Usługa systemowa → Odinstaluj” (czyści agentów), potem ewentualnie „Zainstaluj”.
-
-### 3.1f [3.10] Potwierdzone przez użytkownika: „działa wszystko”
-Po 3.9 połączenia, usługa i kliknięcia działają. Prośba: minimalizowanie okienka „Sesja zdalna aktywna”
-(`pd_viewer.ConnectedBanner`) – 3.10: przycisk „–” → karteczka „● Zdalnie” (klik = rozwiń, przeciąganie),
-stan w `cfg["banner_minimized"]`. Celowo nie da się go ukryć całkiem (bezpieczeństwo – widać, że ktoś steruje).
-
-### 3.1g [3.11] Jakość obrazu, rozdzielczość, schowek, Eksplorator, drag & drop
-- **Jakość**: libx264 w trybie „Najlepsza jakość (ostry tekst)” (quality ≥ 80) = yuv444p + CRF 17 + preset superfast,
-  limit VBV z `pd_host.bitrate_for` (skalowany do pikseli); pozostałe tryby CRF 22/26/30 (4:2:0). JPEG 4:4:4 przy
-  q ≥ 80. Domyślny preset = najlepsza jakość. Podgląd: `SessionView.zoom` ("fit"|"sharp"|1.0|1.5|2.0, zapamiętane
-  w `cfg["view_zoom"]`), skala ≈ 2× przyciągana do całkowitej + NEAREST, BICUBIC przy powiększaniu, BOX przy
-  zmniejszaniu.
-- **Rozdzielczość zdalna** (Windows): `pd_winutil.display_modes / set_display_mode / restore_display_mode`
-  (DEVMODEW = 220 B, sprawdzane w autoteście), komunikaty `display_modes` / `set_resolution` / `resolution_result`,
-  przywracanie w `HostSession.run` finally; po zmianie `reset_capture` odtwarza mss.
-- **Schowek**: `pd_clipfiles.set_files` – `OpenClipboard(NULL)` + `EmptyClipboard` powodowało ciche niepowodzenie
-  `SetClipboardData` (pliki nigdy nie trafiały do schowka). Teraz niewidoczne okno-właściciel na wątek. Test CI
-  `clipboard_test` (tekst i pliki w obie strony) w trybie aplikacji i usługi.
-  **Tryb usługi**: agent (SYSTEM) widzi w schowku użytkownika tylko numer formatu CF_HDROP bez danych
-  (GetClipboardData → 1168, licznik zmian = 0, formaty zarejestrowane niewidoczne). Dlatego `ClipboardSync(
-  watch_files=False)` w agencie, a pliki zgłasza okno programu: `ServiceHostProxy._clip_watch` → op `clip_files`
-  → `ClipboardSync.external_files`. Bez uruchomionego okna PilotDesk pliki z komputera z usługą nie są wysyłane
-  (tekst działa zawsze).
-- **Eksplorator** (`pd_files.py`): `ExplorerPane` (drzewo + lista), `FileManager`, przeciąganie między panelami,
-  `enable_file_drop` (tkinterdnd2/tkdnd, `--collect-all tkinterdnd2`; autotest sprawdza ładowanie tkdnd).
-  Upuszczenie na okno sesji → `dest=":desktop:"` → host zapisuje na pulpicie (`known_folder("desktop")`).
-  Upuszczanie z prawdziwego Eksploratora nie jest testowane automatycznie (symulacja XDND na Linuksie daje pustą
-  listę także dla wzorcowego przykładu tkinterdnd2) – do potwierdzenia przez użytkownika.
-- `pd_common.user_home / known_folder` – agent (SYSTEM) używa profilu zalogowanego użytkownika (WTSQueryUserToken).
-
-### 3.1h [3.12] „Usługa systemowa nie odpowiada” po aktualizacji (PC 2, po weekendzie)
-Okno 3.11 widziało starszego agenta (3.10) i wysyłało `op: update` → agent uruchamiał aktualizator
-(`PilotDesk.new.exe --service-update`) jako SWÓJ proces potomny → aktualizator zatrzymywał usługę → usługa w
-`_kill` robiła `taskkill /F /T` na drzewie agenta i zabijała też aktualizator → usługa zostawała ZATRZYMANA.
-Naprawa: `_kill` = TerminateProcess + `kill_stray_agents()` (tylko procesy z `--agent`); `service_self_update`
-zawsze wykonuje `sc start` (finally) i przywraca `.old`, gdy kopia się nie uda. Okno: przycisk „Napraw usługę”
-(`App._repair_service` → `--install-service host.json`, więc ustawienia usługi zostają).
-`pd_update`: źródło aktualizacji może być lokalnym plikiem JSON (`_local_path`, `_LocalResp`) – używa tego test CI
-`update_via_agent_test` (odtwarza dokładnie ten scenariusz).
-
-### 3.1i [3.13] Upuszczanie pliku w miejscu na komputerze zdalnym
-Prośba: „plik ma lądować tam, gdzie go upuszczam” (pulpit / folder / program). Przeglądający (`SessionView.
-_files_dropped`) wysyła pliki jak schowek (`extra={"clip": id}`), potem `{"t": "drop_files", "id", "names", "x", "y"}`
-(x, y – ułamki ekranu zdalnego; brak = poza obrazem). Host `HostSession._drop_files`: `pd_dragdrop.drop_at`
-= OLE DoDragDrop z IDataObject powłoki (`IShellFolder.GetUIObjectOf`) i własnym IDropSource, który „puszcza”,
-gdy cel w GiveFeedback zgłosi DROPEFFECT_COPY (lekkie ruchy kursora, żeby OLE znalazło cel); limit 4 s →
-`save_to_desktop` + komunikat. Tryb usługi: agent SYSTEM nie może upuszczać do programów użytkownika →
-`ControlServer.drop` → zdarzenie `drop` → okno (`ServiceHostProxy`) wykonuje `drop_at` → `op: drop_result`.
-Folder schowka/upuszczonych plików w agencie = Temp użytkownika (`clip_temp_root`), bo z C:\Windows\Temp
-użytkownik nie może czytać plików SYSTEM. Testy CI: `drop_test` (cel = `scripts/ci_drop_target.py`, okno tkdnd).
-
-### 3.2 Łączenie przez internet – serwer VPS użytkownika (3.14)
-Użytkownik ma VPS z SSH (ze stroną www). Chce dostępu „jak TeamViewer”, za darmo, bez Tailscale.
-`scripts/install_relay.sh` (pobierany z `main`): Python + systemd + zapora OS; tworzy klucz `/opt/pilotdesk-relay/key`
-(przy ponownej instalacji ten sam), przekazuje go przez `EnvironmentFile` (`PILOTDESK_RELAY_KEY`) i wypisuje
-**kod serwera** `IP:47900#klucz`. W programie: Ustawienia → Serwer pośredniczący przyjmuje kod (`parse_relay_code`).
-Adresu ani klucza NIE wpisujemy do repozytorium (jest publiczne). Trasa połączenia w `ok["_route"]`
-(lan/tailscale/relay/direct); przez relay preset „Zrównoważona”, a przy RTT > 45 ms przez 4 s automatycznie
-„Zrównoważona” (o ile użytkownik nie wybrał jakości sam). `pd_diag.check_relay` sprawdza serwer, klucz i obecność
-ID. Relay: TCP_NODELAY. Port panelowej zapory dostawcy VPS (47900/TCP) użytkownik otwiera sam.
-
-### 3.3 Niesprawdzone na prawdziwym Windows (napisane, sprawdzone tylko importy w CI)
-Usługa systemowa i agent (`pd_service.py`), tryb prywatności (`PrivacyScreen`), schowek plików CF_HDROP,
-dźwięk (soundcard/WASAPI), ikona w zasobniku (pystray), instalator/odinstalowanie/skróty, podmiana exe przy
-aktualizacji (`--apply-update`), „Napraw zaporę”, wspólna mysz z hakami Windows (`suppress=True`).
-
-## 4. Architektura (pliki)
+## 5. Architektura (pliki)
 
 | Plik | Rola |
 |---|---|
-| `launcher.py` | **Punkt wejścia exe.** Łapie błędy startu → `error.log`; `--selftest PLIK.json` (używany w CI) |
-| `pilotdesk.py` | Okno główne (klasa `App`), strony: Połącz, Komputery, Mysz i klawiatura, Dostęp, Ustawienia, Aktualizacje; instalator (`InstallWindow`); CLI i tryby wewnętrzne (`--service`, `--agent`, `--install-service`, `--uninstall-service`, `--service-update`, `--apply-update`) |
-| `pd_common.py` | `VERSION`, protokół, szyfrowanie, konfiguracja, transfer plików, `get_local_ips` (nieblokujące), WoL |
-| `pd_host.py` | `HostService` (nasłuch TCP z zapasowymi portami, relay, discovery, połączenie zwrotne), `HostSession` (ekran JPEG/H.264, wejście przez pynput, schowek, pliki, prywatność, restart, UIPI) |
-| `pd_viewer.py` | `SessionsWindow` (karty), `SessionView` (obraz, wejście, ponowne łączenie), `ChatWindow`, `FileManager`, `ConnectedBanner` |
-| `pd_kvm.py` | Wspólna mysz: `KvmLink` (połączenie bez obrazu), `EdgeSwitch` (krawędź, haki pynput `suppress=True`, powrót Ctrl+Alt+Esc), `ArrangementCanvas` (układ ekranów) |
-| `pd_discovery.py` | UDP 47802: wyszukiwanie po ID (broadcast, Tailscale `tailscale status --json`, zapamiętane IP), `request_callback` |
-| `pd_media.py` | H.264 (PyAV: libx264 → h264_mf → nvenc/qsv/amf), Opus, przechwytywanie/odtwarzanie dźwięku |
-| `pd_clipfiles.py` | `ClipboardSync` (tekst + pliki w obie strony), CF_HDROP (Windows), text/uri-list (Linux) |
-| `pd_winutil.py` | Prywatność, `BlockInput`, `sync_input_desktop` (agent), restart, `run_elevated`, `foreground_info` (UIPI) |
-| `pd_service.py` | Usługa Windows + agent w sesji użytkownika (token SYSTEM), kanał sterujący 127.0.0.1:47803, `ServiceHostProxy` dla okna |
-| `pd_update.py` / `pd_net.py` | Aktualizacje (GitHub Releases / JSON); HTTPS: truststore (certyfikaty systemu), zapasowy DNS 1.1.1.1/8.8.8.8, proxy, `diagnose()` |
-| `pd_install.py` | Instalacja do `%LOCALAPPDATA%\Programs\PilotDesk`, skróty (PowerShell COM), autostart (HKCU Run), wpis w „Aplikacje”, jedna instancja (TCP 47801) |
-| `pd_log.py` | Dziennik `pilotdesk.log` (rotacja), błędy wątków, `UiWatchdog` (stos wątków przy zawieszeniu okna > 4 s) |
-| `pd_ui.py` / `pd_theme.py` | Komponenty i system wizualny (patrz §6), logo i ikony rysowane w PIL |
-| `pd_relay.py` | Serwer pośredniczący (TCP 47900) |
+| `launcher.py` | Punkt wejścia exe; błędy startu → `error.log`; `--selftest PLIK.json` (CI: moduły, H.264, SendInput, DEVMODE, tkdnd) |
+| `pilotdesk.py` | Okno główne `App` (Połącz, Komputery, Mysz i klawiatura, Dostęp, Ustawienia, Aktualizacje), `InstallWindow`, CLI i tryby: `--service`, `--agent`, `--install-service`, `--uninstall-service`, `--service-update`, `--apply-update`, `--host` |
+| `pd_common.py` | `VERSION`, protokół i szyfrowanie, konfiguracja, transfer plików, `list_dir`/`list_roots`, `user_home`/`known_folder` (także dla SYSTEM), `parse_relay_code`, `service_mode()` |
+| `pd_host.py` | `HostService` (nasłuch TCP z portami zapasowymi, relay, discovery, połączenie zwrotne, jawna odmowa), `HostSession` (ekran, wejście, schowek, pliki, prywatność, rozdzielczość, upuszczanie `drop_files`) |
+| `pd_viewer.py` | `SessionsWindow` (karty), `SessionView` (obraz, skala, wejście, ponowne łączenie, jakość wg trasy, upuszczanie plików), `ChatWindow`, `ConnectedBanner` |
+| `pd_files.py` | Menedżer plików w stylu Eksploratora (`ExplorerPane`, `FileManager`), `enable_file_drop` / `preload` (tkdnd) |
+| `pd_dragdrop.py` | Upuszczanie plików w punkcie ekranu (OLE przez ctypes), `save_to_desktop` |
+| `pd_clipfiles.py` | `ClipboardSync` (tekst + pliki), CF_HDROP z oknem-właścicielem, `clip_temp_root` (Temp użytkownika) |
+| `pd_kvm.py` | Wspólna mysz: `KvmLink`, `EdgeSwitch`, `ArrangementCanvas` |
+| `pd_discovery.py` | UDP 47802: wyszukiwanie po ID (broadcast, Tailscale, zapamiętane IP), `request_callback` |
+| `pd_media.py` | H.264 (PyAV: libx264 → h264_mf → nvenc/qsv/amf), Opus, dźwięk |
+| `pd_winutil.py` | SendInput, rozdzielczość (`display_modes`…), prywatność, BlockInput, `sync_input_desktop`, UIPI, `run_elevated` |
+| `pd_service.py` | Usługa + agent (token SYSTEM w sesji użytkownika), kanał 127.0.0.1:47803 (`ControlServer` / `ServiceHostProxy`), zapora, aktualizacja usługi, `kill_stray_agents` |
+| `pd_update.py` / `pd_net.py` | Aktualizacje (GitHub Releases, JSON URL albo lokalny plik JSON); HTTPS z truststore, zapasowy DNS, proxy |
+| `pd_install.py` | Instalacja, skróty, autostart, jedna instancja (TCP 47801, „ok/hung <pid>”), zamykanie zawieszonej kopii |
+| `pd_diag.py` | „Sprawdź połączenie” (`check_target`, `check_relay`) i „Zapisz raport” |
+| `pd_log.py` | Dziennik (`%LOCALAPPDATA%\PilotDesk\pilotdesk.log`; usługa: `%PROGRAMDATA%\PilotDesk\logs\`), `UiWatchdog` |
+| `pd_ui.py` / `pd_theme.py` | Komponenty i wygląd (§7) |
+| `pd_relay.py` + `scripts/install_relay.sh` | Serwer pośredniczący (asyncio, bez zależności) i jego instalator (systemd, zapora, klucz, kod serwera) |
+| `scripts/ci_*.py` | Testy na Windows w CI (usługa, tryb aplikacji, schowek, upuszczanie, aktualizacja usługi) |
 
-Porty: TCP 47800 (bezpośrednie, zapasowe 47810…), UDP 47802 (discovery/callback), TCP 47801 (jedna instancja,
-localhost), TCP 47803 (agent↔okno, localhost), TCP 47900 (relay).
+Porty: TCP 47800 (bezpośrednie; zapasowe 47810…), UDP 47802 (discovery/callback), TCP 47801 (jedna instancja,
+localhost), TCP 47803 (agent ↔ okno, localhost), TCP 47900 (serwer pośredniczący).
 
-Konfiguracja: `~/.pilotdesk.json` (użytkownik); w trybie usługi ustawienia udostępniania w
-`%PROGRAMDATA%\PilotDesk\host.json` (`host_config_path()`).
+Konfiguracja: `~/.pilotdesk.json` (użytkownik). W trybie usługi ustawienia udostępniania (ID, hasło, zapamiętane
+komputery, serwer pośredniczący) w `%PROGRAMDATA%\PilotDesk\host.json`; przeglądający też bierze adres serwera
+z `hcfg` (host.json w trybie usługi).
 
-## 5. Protokół (v2, `PROTO = 2`)
+## 6. Protokół (v2, `PROTO = 2`)
 
-- Ramki: 4 bajty długości + AES-256-GCM (licznik jako nonce, osobne klucze w obie strony).
-- Uzgadnianie: jawne hello hosta (sól hasła, nonce, klucz X25519, `pw`, `ask`) → odpowiedź klienta (nonce, X25519, `mode` = `password`|`ask`) → klucze = HKDF(ECDH ‖ scrypt(hasło) albo zera). Kod weryfikacyjny 6 cyfr z materiału klucza.
-- `auth` od klienta może zawierać `device_pub` + `device_sig` (Ed25519 nad transkryptem) → host porównuje z `cfg["trusted"]` („Zapamiętaj ten komputer”).
-- Typy: `M_JSON=1`, `M_FRAME=2` (kafelki JPEG), `M_FILE=3`, `M_VIDEO=4` (H.264), `M_AUDIO=5` (Opus).
-- Przepływ obrazu: maks. 2 niepotwierdzone klatki (`ack`). Host wysyła JSON przez kolejkę `outq` (od 3.5), żeby wątek wejścia nigdy nie czekał na sieć.
+- Ramki: 4 B długości + AES-256-GCM (licznik jako nonce, osobne klucze w obie strony). Uzgadnianie: jawne hello
+  hosta (sól, nonce, X25519, `pw`, `ask`; albo `error` = jawna odmowa) → klient (nonce, X25519, `mode`) → klucze
+  HKDF(ECDH ‖ scrypt(hasło) albo zera). `device_pub/device_sig` (Ed25519) → „Zapamiętaj ten komputer”.
+- Typy: `M_JSON=1`, `M_FRAME=2` (JPEG), `M_FILE=3`, `M_VIDEO=4` (H.264), `M_AUDIO=5` (Opus). Maks. 2 niepotwierdzone
+  klatki (`ack`, limit 5 s). JSON hosta przez kolejkę `outq`.
+- Ważniejsze wiadomości JSON: `mouse_move/mouse_btn/wheel/key`, `settings` (jakość), `clipboard`, `clip_files_*`,
+  `file_begin/end` (`dest`, `clip`, `:desktop:`), `drop_files` (id, names, x, y), `display_modes`,
+  `set_resolution`/`resolution_result`, `notice`, `ls`/`get`/`mkdir`/`delete`/`rename`, `reboot`, `privacy`.
+- Kanał agent ↔ okno (JSON w liniach): okno → `hello`, `kick`, `chat`, `answer`, `update`, `clip_files`,
+  `drop_result`; agent → `status` (z `version`), `sessions`, `log`, `chat`, `ask`, `drop`.
+- Relay: `register` (ID + sekret), `connect` (ID), `accept` (sesja); klucz serwera w każdym żądaniu.
 
-## 6. Zasady wyglądu (nie wracać do „AI slop”)
+## 7. Zasady wyglądu (nie wracać do „AI slop”)
 
-Neutralne szarości (`#09090B` tło, powierzchnie `#111114`, cienkie obramowania), **jeden kolor sygnałowy**
-(zielony `#3DD68C` = online/włączone), główny przycisk = biała „pigułka”, etykiety sekcji czcionką mono
-wersalikami z linią („OSTATNIE ────”), czcionki Geist/Geist Mono dołączone w `fonts/` (OFL, nazwy „PD Geist…”).
-Bez gradientów, emoji i kolorowych plakietek pod ikonami. Inspiracja: getduodesk.vercel.app (podana przez
-użytkownika). Logo: dwa nachodzące ekrany + zielona kropka.
+Neutralne szarości (`#09090B` tło, `#111114` powierzchnie, cienkie obramowania), **jeden kolor sygnałowy**
+(zielony `#3DD68C`), główny przycisk = biała „pigułka”, etykiety sekcji mono wersalikami z linią, czcionki Geist /
+Geist Mono w `fonts/`. Bez gradientów i emoji. Wyjątek na prośbę użytkownika: menedżer plików ma ikony w stylu
+Windows (żółte foldery, dyski). Inspiracja: getduodesk.vercel.app.
 
-## 7. Budowanie, wydania, aktualizacje
+## 8. Budowanie, wydania, CI
 
-- **Wydanie = podniesienie `VERSION` w `pd_common.py` + wpis w `CHANGELOG.md` (`## X.Y`) + push na `main`.**
-  Workflow `.github/workflows/build.yml` (windows-latest): instalacja zależności → `build_exe.py` →
-  **autotest `PilotDesk.exe --selftest`** → publikacja wydania `vX.Y` (exe + `.sha256`, opis z CHANGELOG).
-  Programy u użytkownika sprawdzają `releases/latest` przy starcie i co 12 h.
-- Zmiany bez wydania (np. dokumentacja) – w treści commita `[skip ci]`.
-- Z tej sesji **nie da się wypchnąć tagów ani tworzyć repozytoriów** (polityka środowiska) – dlatego wydania
-  tworzy workflow z numeru wersji. Push na `main` działa (bywa zrywany – ponawiać).
-- Postęp/wynik CI można czytać bez logowania: `curl https://api.github.com/repos/karoljurmanowicz/pilotdesk/actions/runs?head_sha=SHA`
-  i logi: `.../actions/runs/ID/logs` (zip; raport autotestu w kroku „Autotest”). `gh` CLI ma tu nieważny token.
-- Commity: autor `karoljurmanowicz <karoljurmanowicz@users.noreply.github.com>`, na końcu wiadomości linie
-  atrybucji z bieżącej sesji (Co-Authored-By / Claude-Session) zgodnie z instrukcją systemową.
-- Lokalnie: `python build_exe.py` (na Linuksie powstaje binarka linuksowa – przydatne do sprawdzenia spakowania).
-  Budowanie exe przez Wine w tym kontenerze nie działa (Wine się wywraca).
+- **Wydanie = `VERSION` w `pd_common.py` + wpis `## X.Y` w `CHANGELOG.md` + push na `main`** (tylko za zgodą
+  użytkownika). `.github/workflows/build.yml` (windows-latest): zależności → `build_exe.py` → autotest
+  `--selftest` → wydanie `vX.Y` (exe + `.sha256`). Programy sprawdzają aktualizacje przy starcie i co 12 h; usługa
+  po 2 min i co 3 h; okno prosi starszą usługę o aktualizację.
+- **Uwaga:** commit z `[skip ci]` jako najnowszy na `main` blokuje zbudowanie wydania – przed wydaniem najnowszy
+  commit musi być zwykły.
+- `.github/workflows/service-test.yml` – na każdy push gałęzi `claude/**`: build, autotest exe, diagnoza
+  upuszczania, test usługi (`scripts/ci_service_test.py`: instalacja, sesje LAN, discovery, schowek i upuszczanie
+  w trybie usługi, aktualizacja usługi na prośbę okna, ponowna instalacja, odinstalowanie) i test trybu aplikacji
+  (`scripts/ci_app_test.py`: bez hasła z autoakceptacją `PILOTDESK_TEST_AUTOACCEPT=1`, drugie uruchomienie,
+  upuszczanie, schowek, zawieszenia okna). Nic nie publikuje.
+- Wyniki CI bez logowania: `curl https://api.github.com/repos/karoljurmanowicz/pilotdesk/actions/runs?head_sha=SHA`,
+  logi: `.../actions/runs/ID/logs` (zip; plik każdego kroku osobno).
+- Commity: autor `karoljurmanowicz <karoljurmanowicz@users.noreply.github.com>`, linie atrybucji wg instrukcji
+  systemowej. Nie wpisywać do repo adresów, ID ani kluczy użytkownika.
 
-## 8. Testowanie w tym środowisku (Linux, bez Windows)
+## 9. Testowanie lokalnie (Linux, kontener)
 
-- Python 3.12 (`python3.12`, ma tkinter); zależności z `requirements.txt` zainstalowane.
-- Wirtualne ekrany: `Xvfb :99` (komputer sterowany) i `Xvfb :98` (sterujący); `xdotool`, `xclip`, `mss` do zrzutów.
-- Host bez okna: `HOME=<katalog_testowy> DISPLAY=:99 python3.12 launcher.py --host` (hasło testowe ustawiane
-  przez `set_host_password`). Klient testowy: `open_tcp` + `viewer_handshake` z `pd_common`.
-- Sprawdzone tak w tej sesji: wszystkie tryby uzgadniania, H.264 i Opus, schowek plików w obie strony, WoL,
-  karty i ponowne łączenie, discovery + zapasowy port + połączenie zwrotne, wspólna mysz (wejście przez
-  krawędź, klik, pisanie, Ctrl+Alt+Esc), sterowanie przy zatkanym wysyłaniu obrazu, watchdog, aktualizator
-  (prawdziwy GitHub, zła suma kontrolna, zapasowy DNS).
-- Rozgłoszenie UDP nie wraca w sieci kontenera – discovery testuj adresem podanym w `extra`.
-
-## 9. Następne kroki (propozycja)
-
-1. Potwierdzić z użytkownikiem §3.1 (kliknięcia) po aktualizacji do 3.6; w razie czego – logi z obu PC.
-2. Dokończyć §3.2 (relay na serwerze użytkownika) i wpisać domyślny adres w programie.
-3. Na prawdziwym Windows przejść listę §3.3 (najpierw usługa systemowa – rozwiązuje też UIPI).
-4. Rozważyć podpis cyfrowy exe (SmartScreen) i ewentualnie przejście z PyInstaller onefile na onedir
-   (szybszy start, mniej fałszywych alarmów antywirusów).
+- Nowy kontener nie ma zależności: `python3.12 -m pip install --break-system-packages -r requirements.txt pyflakes`,
+  `python3.12 -m pip install --break-system-packages --ignore-installed Pillow` (systemowy PIL nie ma ImageTk),
+  `apt-get install -y python3.12-tk xdotool xvfb`.
+- Ekrany: `setsid nohup Xvfb :94 -screen 0 1920x1080x24 &` (komputer sterowany), `:95` (sterujący); zrzuty przez
+  `mss`, klikanie `xdotool`.
+- Host bez okna: `HOME=<katalog> DISPLAY=:94 python3.12 -u launcher.py --host` (hasło: `set_host_password`).
+  Klient testowy: `open_tcp` + `viewer_handshake`. Relay lokalnie: `python3.12 pd_relay.py --host 127.0.0.1
+  --key KLUCZ`, host z `relay`/`relay_key` w konfiguracji, `direct_enabled=False` wymusza drogę przez relay.
+- Rzeczy tylko-Windows (SendInput, OLE, usługa, schowek plików, DEVMODE) testuje CI na windows-latest.
+- Rozgłoszenia UDP w kontenerze nie wracają – discovery testuj adresem w `extra`.
