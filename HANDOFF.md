@@ -15,9 +15,10 @@ Plik dla osoby (albo kolejnej sesji Claude), która przejmuje prace. Najpierw pr
   prosty także dla obcych osób, które go pobiorą.
 - Rozwiązanie (3.15): WebSocket w `pd_wsock.py` (klient) i `pd_relay.py` (ten sam port 47900 rozpoznaje TCP / WebSocket),
   ruch idzie istniejącym **tunelem Cloudflare** (kontener `cloudflared`), tryb `--public` (`PUBLIC=1` w instalatorze)
-  bez klucza, z limitami na IP. Adres wbudowany: `DEFAULT_RELAY` w `pd_common.py` (**jeszcze pusty** – wpisać po
-  sprawdzeniu nazwy w tunelu i zgodzie użytkownika, bo repo jest publiczne); wybór serwera: `relay_settings(cfg)`.
-- Test: `python scripts/test_relay.py` (także w CI). Przed wydaniem sprawdzić drogę przez prawdziwy Cloudflare.
+  bez klucza, z limitami na IP. Adres wbudowany: `DEFAULT_RELAY` w `pd_common.py` (za zgodą użytkownika jawny);
+  wybór serwera: `relay_settings(cfg)`. Droga przez prawdziwy Cloudflare sprawdzona (logowanie, dane, 110 s ciszy).
+- Do potwierdzenia: prawdziwa sesja między komputerami użytkownika przez internet (hotspot, Tailscale wyłączony).
+- Test: `python scripts/test_relay.py` (także w CI).
 
 ## 1. Czym jest PilotDesk
 

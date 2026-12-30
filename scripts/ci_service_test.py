@@ -118,6 +118,7 @@ def main():
     ensure_host_identity(cfg)
     set_host_password(cfg, PW)
     cfg["ask_enabled"] = False
+    cfg["relay"] = "off"  # usługa nie dziedziczy zmiennych środowiska
     save_config(cfg, cfgp)
 
     section("instalacja usługi")

@@ -36,7 +36,7 @@ DEFAULT_PORT = 47800        # połączenia bezpośrednie (LAN / VPN / przekierow
 DEFAULT_RELAY_PORT = 47900  # serwer pośredniczący
 # Serwer wbudowany w program: działa od razu, bez wpisywania kodu. W Ustawieniach można podać własny serwer
 # albo RELAY_OFF, żeby nie używać żadnego.
-DEFAULT_RELAY = os.environ.get("PILOTDESK_DEFAULT_RELAY", "")
+DEFAULT_RELAY = os.environ.get("PILOTDESK_DEFAULT_RELAY", "wss://pilotdesk.echillout.pl")
 RELAY_OFF = "wyłączony"
 CHUNK = 64 * 1024           # rozmiar kawałka pliku
 MAX_MSG = 64 * 1024 * 1024
