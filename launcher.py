@@ -51,7 +51,7 @@ def selftest(out):
         except Exception as e:
             report["tkdnd_start"] = f"BŁĄD: {e!r}"
         report["ok"] &= str(report["tkdnd_start"]).startswith("ok")
-    mods = ["pd_common", "pd_install", "pd_theme", "pd_ui", "pd_host", "pd_viewer", "pd_media", "pd_clipfiles",
+    mods = ["pd_common", "pd_wsock", "pd_install", "pd_theme", "pd_ui", "pd_host", "pd_viewer", "pd_media", "pd_clipfiles",
             "pd_winutil", "pd_update", "pd_service", "pd_kvm", "pd_discovery", "pd_net", "pd_log", "pd_diag", "truststore", "certifi", "customtkinter", "mss", "numpy", "PIL.ImageTk", "pynput",
             "pyperclip", "cryptography", "av"]
     if sys.platform == "win32":

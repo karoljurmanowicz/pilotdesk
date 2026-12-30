@@ -15,9 +15,9 @@ import pd_clipfiles as CF
 import pd_media as MEDIA
 import pd_winutil as W
 from pd_common import (
-    DEFAULT_PORT, DEFAULT_RELAY_PORT, M_AUDIO, M_FILE, M_FRAME, M_JSON, M_VIDEO, AuthError, FileReceiver,
-    downloads_dir, get_mac, has_password, note_remote_input, host_handshake, hostname, iter_path_files, list_dir, open_tcp,
-    parse_hostport, recv_line, send_file, send_line, send_wol, tune_socket,
+    DEFAULT_PORT, M_AUDIO, M_FILE, M_FRAME, M_JSON, M_VIDEO, AuthError, FileReceiver,
+    downloads_dir, get_mac, has_password, note_remote_input, host_handshake, hostname, iter_path_files, list_dir, open_relay,
+    open_tcp, recv_line, relay_settings, send_file, send_line, send_wol, tune_socket,
 )
 
 if sys.platform == "win32":  # współrzędne w pikselach fizycznych (skalowanie 125%/150%)
@@ -125,7 +125,7 @@ class HostService:
             threading.Thread(target=self._listen_loop, args=(gen,), daemon=True).start()
         else:
             self._set_status(direct="wyłączone")
-        if self.cfg.get("relay"):
+        if relay_settings(self.cfg)[0]:
             threading.Thread(target=self._relay_loop, args=(gen,), daemon=True).start()
         else:
             self._set_status(relay="nie skonfigurowano")
@@ -238,13 +238,12 @@ class HostService:
     def _relay_loop(self, gen):
         backoff = 3
         while self._alive(gen):
-            relay = self.cfg.get("relay", "")
+            relay, key = relay_settings(self.cfg)
             sock = None
             try:
-                h, p = parse_hostport(relay, DEFAULT_RELAY_PORT)
-                sock = open_tcp(h, p, timeout=15)
+                sock = open_relay(relay)
                 send_line(sock, {"op": "register", "id": self.cfg["host_id"], "secret": self.cfg["id_secret"],
-                                 "key": self.cfg.get("relay_key", "")})
+                                 "key": key})
                 r = recv_line(sock)
                 if not r.get("ok"):
                     err = r.get("error", "odmowa")
@@ -290,10 +289,10 @@ class HostService:
 
     def _relay_accept(self, session_id):
         try:
-            h, p = parse_hostport(self.cfg.get("relay", ""), DEFAULT_RELAY_PORT)
-            sock = open_tcp(h, p, timeout=15)
+            relay, key = relay_settings(self.cfg)
+            sock = open_relay(relay)
             send_line(sock, {"op": "accept", "id": self.cfg["host_id"], "secret": self.cfg["id_secret"],
-                             "session": session_id, "key": self.cfg.get("relay_key", "")})
+                             "session": session_id, "key": key})
             r = recv_line(sock)
             if not r.get("ok"):
                 sock.close()

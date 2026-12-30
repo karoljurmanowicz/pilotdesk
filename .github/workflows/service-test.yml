@@ -4,6 +4,8 @@ on:
   push:
     branches: ["claude/**"]
   workflow_dispatch:
+env:
+  PILOTDESK_DEFAULT_RELAY: "off"  # testy nie łączą się z prawdziwym serwerem
 jobs:
   service:
     runs-on: windows-latest
@@ -14,6 +16,11 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -r requirements.txt pyinstaller
+      - name: Test serwera pośredniczącego (TCP, WebSocket)
+        timeout-minutes: 3
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python scripts/test_relay.py
       - run: python build_exe.py
         timeout-minutes: 20
       - name: Autotest PilotDesk.exe

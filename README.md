@@ -77,6 +77,15 @@ przeskokiem) oraz monitor drugiego komputera.
   Skrypt instaluje serwer pośredniczący (osobny port 47900 – istniejąca strona internetowa działa dalej)
   i wypisuje **kod serwera** (`adres:47900#klucz`). Wklej go w **Ustawienia → Serwer pośredniczący → Zapisz**
   na każdym komputerze. Jeśli dostawca VPS ma w panelu zaporę, otwórz w niej port TCP 47900.
+* **Serwer w domu, bez zmian w routerze i bez kodów (tunel Cloudflare):**
+
+  ```
+  curl -fsSL https://raw.githubusercontent.com/karoljurmanowicz/pilotdesk/main/scripts/install_relay.sh | sudo env PUBLIC=1 bash
+  ```
+
+  W panelu Cloudflare dodaj do tunelu publiczną nazwę z usługą HTTP podaną przez skrypt. Adres `wss://nazwa`
+  działa w polu **Serwer pośredniczący**; wpisany w `DEFAULT_RELAY` (`pd_common.py`) staje się serwerem
+  wbudowanym w program.
 * **Inne sposoby:** Tailscale lub ZeroTier (wpisujesz adres 100.x.x.x) albo przekierowanie portu TCP 47800
   na routerze.
 
@@ -133,6 +142,7 @@ sesja, i sprawdza sumę kontrolną SHA-256. Zamiast GitHuba możesz podać adres
 | `pd_common.py` | protokół i szyfrowanie |
 | `pd_ui.py`, `pd_theme.py` | wygląd, logo, ikony |
 | `pd_relay.py` | serwer pośredniczący |
+| `pd_wsock.py` | połączenie z serwerem przez WebSocket (wss://) |
 | `pd_kvm.py` | wspólna mysz i klawiatura |
 | `pd_discovery.py` | wyszukiwanie komputerów po ID |
 | `fonts/` | czcionka Geist (licencja SIL Open Font License) |

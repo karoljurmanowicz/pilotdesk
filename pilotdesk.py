@@ -19,9 +19,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import pd_install as INST  # noqa: E402
 from pd_common import (  # noqa: E402
-    DEFAULT_PORT, VERSION, AuthError, b64d, b64e, config_path, derive_password_key, device_key, ensure_host_identity,
+    DEFAULT_PORT, DEFAULT_RELAY, VERSION, AuthError, b64d, b64e, config_path, derive_password_key, device_key, ensure_host_identity,
     format_id, get_local_ips, has_password, host_config_path, hostname, load_config, machine_config_path,
-    open_tcp, parse_relay_code, parse_target, relay_connect_viewer, save_config, send_wol, service_mode,
+    open_tcp, parse_relay_code, parse_target, relay_connect_viewer, relay_settings, save_config, send_wol, service_mode,
     set_host_password,
     update_source, username, viewer_handshake,
 )
@@ -30,7 +30,7 @@ from pd_common import (  # noqa: E402
 # --------------------------------------------------------------------------- tryb konsolowy
 
 def print_ids(cfg):
-    print(f"ID (przez serwer pośredniczący): {format_id(cfg['host_id'])}" + ("" if cfg.get("relay") else "   [serwer nie ustawiony]"))
+    print(f"ID (przez serwer pośredniczący): {format_id(cfg['host_id'])}" + ("" if relay_settings(cfg)[0] else "   [serwer nie ustawiony]"))
     port = cfg.get("listen_port", DEFAULT_PORT)
     print("Adresy bezpośrednie: " + ", ".join(f"{ip}:{port}" for ip in get_local_ips()))
 
@@ -881,13 +881,16 @@ class App:
         U.section(p, "sieć", padx=40, pady=(22, 10))
         c = U.card(p)
         c.pack(fill="x", padx=40)
-        r = self._setting_row(c, "Serwer pośredniczący", "Dostęp po ID z każdej sieci (przez internet). Wklej tu KOD "
-                                                         "SERWERA wypisany przy instalacji i kliknij „Zapisz” na dole.",
+        r = self._setting_row(c, "Serwer pośredniczący", ("Działa sam – zostaw puste. Wpisz kod tylko, gdy masz własny "
+                                                          "serwer („wyłączony” = bez łączenia przez internet)."
+                                                          if DEFAULT_RELAY else
+                                                          "Dostęp po ID z każdej sieci (przez internet). Wklej tu KOD "
+                                                          "SERWERA wypisany przy instalacji i kliknij „Zapisz” na dole."),
                               first=True)
-        self.s_relay = U.entry(r.right, "adres:47900#klucz", width=240, height=34, mono=True, size=12)
+        self.s_relay = U.entry(r.right, "wbudowany" if DEFAULT_RELAY else "adres:47900#klucz", width=240, height=34, mono=True, size=12)
         self.s_relay.pack()
         self.s_relay.insert(0, self.hcfg.get("relay", ""))
-        r = self._setting_row(c, "Klucz serwera", "Uzupełnia się sam po wklejeniu kodu serwera.")
+        r = self._setting_row(c, "Klucz serwera", "Tylko dla własnego serwera – uzupełnia się sam po wklejeniu kodu.")
         self.s_rkey = U.entry(r.right, "", show="•", width=240, height=34)
         self.s_rkey.pack()
         self.s_rkey.insert(0, self.hcfg.get("relay_key", ""))
@@ -1032,7 +1035,7 @@ class App:
             import pd_diag
             try:
                 lines = pd_diag.check_target(target, extra_ips=extra, my_id=self.hcfg.get("host_id"),
-                                             relay=self.hcfg.get("relay", ""), relay_key=self.hcfg.get("relay_key", ""))
+                                             relay=relay_settings(self.hcfg)[0], relay_key=relay_settings(self.hcfg)[1])
                 text = pd_diag.format_lines(lines)
             except Exception as ex:
                 text = f"Błąd sprawdzania: {ex}"
@@ -1357,7 +1360,7 @@ class App:
         elif on:
             mode = "usługa" if self.service else "aplikacja"
             state, color = f"Gotowy · {'hasło ustawione' if pw else 'tylko z akceptacją'} · {mode}", T.GREEN
-            if self.hcfg.get("relay"):
+            if relay_settings(self.hcfg)[0]:
                 rs = str(getattr(self.host, "relay_status", "") or "")
                 state += (" · dostępny z internetu" if rs.startswith("połączony")
                           else " · brak połączenia z serwerem pośredniczącym")
@@ -1486,13 +1489,13 @@ class App:
                         return sock, ("tailscale" if ip.startswith("100.") else "lan")
                     except OSError as ex:
                         problems.append(f"połączenie zwrotne z {ip} – {self._neterr(ex)}")
-        relay = self.hcfg.get("relay", "")
+        relay, rkey = relay_settings(self.hcfg)
         if relay:
             try:
-                return relay_connect_viewer(relay, self.hcfg.get("relay_key", ""), host_id), "relay"
+                return relay_connect_viewer(relay, rkey, host_id), "relay"
             except ConnectionError as ex:
                 raise ConnectionError(f"Serwer pośredniczący: {ex}. Sprawdź, czy tamten komputer jest włączony "
-                                      "i ma wpisany ten sam kod serwera (Ustawienia → Serwer pośredniczący).") from None
+                                      "i ma uruchomiony PilotDesk w najnowszej wersji.") from None
             except OSError as ex:
                 raise ConnectionError(f"Nie można połączyć się z serwerem pośredniczącym {relay} "
                                       f"({self._neterr(ex)}). Sprawdź połączenie z internetem.") from None
@@ -1502,8 +1505,8 @@ class App:
                 f"Na komputerze {name} otwórz PilotDesk → Dostęp → „Napraw zaporę” i spróbuj ponownie.")
         raise ConnectionError(
             f"Nie znaleziono komputera {format_id(host_id)}. Sprawdź, czy jest włączony i ma włączony „Zdalny dostęp”. "
-            "Spoza sieci domowej łączysz się przez serwer pośredniczący: wklej kod serwera w Ustawieniach na obu "
-            "komputerach.")
+            "Spoza sieci domowej potrzebny jest serwer pośredniczący (Ustawienia → Serwer pośredniczący na obu "
+            "komputerach).")
 
     @staticmethod
     def _neterr(ex):
@@ -2074,7 +2077,7 @@ def main():
     ap.add_argument("--host", action="store_true", help="tylko udostępnianie, bez okna")
     ap.add_argument("--minimized", action="store_true")
     ap.add_argument("--set-password", action="store_true")
-    ap.add_argument("--relay", help="adres serwera pośredniczącego (pusty = wyłącz)")
+    ap.add_argument("--relay", help="adres serwera pośredniczącego (pusty = wbudowany, off = wyłącz)")
     ap.add_argument("--relay-key")
     ap.add_argument("--port", type=int, help="port połączeń bezpośrednich")
     ap.add_argument("--autostart", choices=["on", "off"])

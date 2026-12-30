@@ -15,7 +15,13 @@ set -euo pipefail
 
 PORT="${PORT:-47900}"
 DIR=/opt/pilotdesk-relay
-SRC="https://raw.githubusercontent.com/karoljurmanowicz/pilotdesk/main/pd_relay.py"
+# PUBLIC=1 – serwer dla wszystkich (bez kodu), dostępny przez tunel Cloudflare, bez otwierania portów w routerze:
+#   curl -fsSL …/install_relay.sh | sudo env PUBLIC=1 bash
+# Przy ponownej instalacji (aktualizacji) bez podania PUBLIC zostaje poprzednie ustawienie.
+if [ -z "${PUBLIC:-}" ] && grep -qs '^PILOTDESK_RELAY_PUBLIC=1' "$DIR/env"; then PUBLIC=1; fi
+PUBLIC="${PUBLIC:-0}"
+REF="${REF:-main}"   # gałąź, z której pobrać serwer
+SRC="https://raw.githubusercontent.com/karoljurmanowicz/pilotdesk/$REF/pd_relay.py"
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "Uruchom jako root (sudo)." >&2
@@ -67,7 +73,7 @@ PrivateTmp=true
 [Install]
 WantedBy=multi-user.target
 EOF
-echo "PILOTDESK_RELAY_KEY=$KEY" > "$DIR/env"
+printf 'PILOTDESK_RELAY_KEY=%s\nPILOTDESK_RELAY_PUBLIC=%s\n' "$KEY" "$PUBLIC" > "$DIR/env"
 chmod 600 "$DIR/env"
 chown pilotdesk: "$DIR/env"
 systemctl daemon-reload
@@ -88,7 +94,17 @@ if command -v iptables >/dev/null 2>&1 && iptables -S INPUT 2>/dev/null | grep -
 fi
 
 sleep 1
-if systemctl is-active --quiet pilotdesk-relay; then
+if systemctl is-active --quiet pilotdesk-relay && [ "$PUBLIC" = 1 ]; then
+  GW=$(ip -4 -o addr show docker0 2>/dev/null | awk '{print $4}' | cut -d/ -f1 || true)
+  echo
+  echo "======================================================================"
+  echo " Serwer pośredniczący PilotDesk działa (tryb publiczny, bez kodów)."
+  echo
+  echo " W panelu Cloudflare dodaj do tunelu publiczną nazwę z usługą:"
+  echo "     tunel w Dockerze:      HTTP   ${GW:-172.17.0.1}:$PORT"
+  echo "     tunel bez Dockera:     HTTP   localhost:$PORT"
+  echo "======================================================================"
+elif systemctl is-active --quiet pilotdesk-relay; then
   IP=$(curl -fsS -4 --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
   echo
   echo "======================================================================"

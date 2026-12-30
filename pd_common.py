@@ -29,11 +29,15 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 APP_NAME = "PilotDesk"
-VERSION = "3.14"
+VERSION = "3.15"
 DEFAULT_UPDATE_SOURCE = "karoljurmanowicz/pilotdesk"  # GitHub: właściciel/repozytorium (zakładka Releases)
 PROTO = 2
 DEFAULT_PORT = 47800        # połączenia bezpośrednie (LAN / VPN / przekierowanie portu)
 DEFAULT_RELAY_PORT = 47900  # serwer pośredniczący
+# Serwer wbudowany w program: działa od razu, bez wpisywania kodu. W Ustawieniach można podać własny serwer
+# albo RELAY_OFF, żeby nie używać żadnego.
+DEFAULT_RELAY = os.environ.get("PILOTDESK_DEFAULT_RELAY", "")
+RELAY_OFF = "wyłączony"
 CHUNK = 64 * 1024           # rozmiar kawałka pliku
 MAX_MSG = 64 * 1024 * 1024
 MAX_PLAIN = 64 * 1024
@@ -353,9 +357,27 @@ def parse_relay_code(text, key=""):
     return t.rstrip("/"), k.strip()
 
 
+def relay_settings(cfg):
+    """(adres, klucz) serwera pośredniczącego: z Ustawień albo wbudowany. ("", "") = bez serwera."""
+    own = (cfg.get("relay") or "").strip()
+    if own.lower() in (RELAY_OFF, "off"):
+        return "", ""
+    if own:
+        return own, cfg.get("relay_key", "") or ""
+    return ("" if DEFAULT_RELAY.lower() in (RELAY_OFF, "off") else DEFAULT_RELAY), ""
+
+
+def open_relay(addr, timeout=15):
+    """Połączenie z serwerem: wss://adres (np. tunel Cloudflare) albo adres:port (TCP)."""
+    import pd_wsock
+    if pd_wsock.is_ws(addr):
+        return pd_wsock.connect(addr, timeout)
+    h, p = parse_hostport(addr, DEFAULT_RELAY_PORT)
+    return open_tcp(h, p, timeout=timeout)
+
+
 def relay_connect_viewer(relay_addr, relay_key, host_id):
-    h, p = parse_hostport(relay_addr, DEFAULT_RELAY_PORT)
-    sock = open_tcp(h, p)
+    sock = open_relay(relay_addr)
     sock.settimeout(30)
     send_line(sock, {"op": "connect", "id": host_id, "key": relay_key or ""})
     r = recv_line(sock)

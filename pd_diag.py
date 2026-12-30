@@ -66,11 +66,10 @@ def _probe_hello(ip, port, timeout=6):
 
 def check_relay(relay, key, host_id):
     """Czy serwer pośredniczący działa i czy komputer o tym ID jest na nim zarejestrowany (= dostępny z internetu)."""
-    from pd_common import DEFAULT_RELAY_PORT, parse_hostport, recv_line, send_line
+    from pd_common import open_relay, recv_line, send_line
     out = []
     try:
-        h, p = parse_hostport(relay, DEFAULT_RELAY_PORT)
-        s = socket.create_connection((h, p), timeout=8)
+        s = open_relay(relay, timeout=8)
     except OSError as e:
         out.append((BAD, f"Serwer pośredniczący {relay} nie odpowiada ({e.strerror or e}). Sprawdź internet; na "
                          "serwerze – czy działa usługa i czy port jest otwarty w zaporze dostawcy."))
@@ -92,8 +91,8 @@ def check_relay(relay, key, host_id):
                         "dostępny – połączenie przez internet jest możliwe."))
     else:
         err = r.get("error", "?")
-        hint = ("Na tamtym komputerze wklej ten sam kod serwera (Ustawienia → Serwer pośredniczący) i sprawdź, czy "
-                "jest włączony." if "offline" in err else
+        hint = ("Sprawdź, czy tamten komputer jest włączony, ma internet, najnowszego PilotDeska i włączony „Zdalny "
+                "dostęp”. Jeśli używasz własnego serwera, musi on być wpisany na obu komputerach." if "offline" in err else
                 "Wklej kod serwera jeszcze raz – klucz się nie zgadza." if "klucz" in err else "")
         out.append((BAD, f"Serwer pośredniczący działa, ale: {err}. {hint}".strip()))
     return out

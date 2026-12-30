@@ -1,5 +1,11 @@
 # Co nowego w PilotDesk
 
+## 3.15
+- Łączenie po ID przez internet bez żadnych kodów i bez zmian w routerze: PilotDesk może mieć wbudowany serwer pośredniczący, z którym łączy się sam. Wystarczy pobrać program i podać drugiej osobie swoje ID.
+- Połączenie z serwerem wygląda dla sieci jak zwykła strona HTTPS, więc działa też w sieciach firmowych i hotelowych oraz przez proxy.
+- Własny serwer z kodem nadal można wpisać w Ustawienia → Serwer pośredniczący („wyłączony” = bez łączenia przez internet).
+- Serwer pośredniczący może działać w domu za tunelem Cloudflare (tryb publiczny z limitami na adres IP).
+
 ## 3.14
 - Dostęp przez internet z każdego miejsca (jak w TeamViewerze) przez własny serwer: skrypt instalacyjny serwera pośredniczącego tworzy klucz i wypisuje jeden **kod serwera** – wklejasz go w Ustawienia → Serwer pośredniczący na każdym komputerze.
 - Na ekranie „Połącz” widać, czy ten komputer jest dostępny z internetu.

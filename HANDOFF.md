@@ -8,6 +8,17 @@ Plik dla osoby (albo kolejnej sesji Claude), która przejmuje prace. Najpierw pr
 
 ---
 
+## 0. Aktualizacja – 3.15 (najświeższe, ważniejsze niż §3)
+
+- 3.14 jest wydana. Serwer pośredniczący działa na **domowym serwerze użytkownika** (Ubuntu, dostęp SSH przez jego
+  Tailscale; Claude nie ma dostępu). Użytkownik **nie chce zmieniać routera ani wpisywać kodów**, a program ma być
+  prosty także dla obcych osób, które go pobiorą.
+- Rozwiązanie (3.15): WebSocket w `pd_wsock.py` (klient) i `pd_relay.py` (ten sam port 47900 rozpoznaje TCP / WebSocket),
+  ruch idzie istniejącym **tunelem Cloudflare** (kontener `cloudflared`), tryb `--public` (`PUBLIC=1` w instalatorze)
+  bez klucza, z limitami na IP. Adres wbudowany: `DEFAULT_RELAY` w `pd_common.py` (**jeszcze pusty** – wpisać po
+  sprawdzeniu nazwy w tunelu i zgodzie użytkownika, bo repo jest publiczne); wybór serwera: `relay_settings(cfg)`.
+- Test: `python scripts/test_relay.py` (także w CI). Przed wydaniem sprawdzić drogę przez prawdziwy Cloudflare.
+
 ## 1. Czym jest PilotDesk
 
 Własny zdalny pulpit (w stylu TeamViewer/AnyDesk) do łączenia się między **własnymi komputerami użytkownika**
